@@ -1,5 +1,5 @@
-/* Новогоднее оформление сайта КРЯК: гирлянда, снежная шапка на навигации,
-   колпак на логотипе и падающий снег.
+/* Новогоднее оформление сайта КРЯК: гирлянда, колпак на логотипе
+   и падающий снег.
    Подключается на каждой странице перед </body>. */
 
 (function () {
@@ -38,15 +38,6 @@
     garland.className = 'ny-garland';
     garland.setAttribute('aria-hidden', 'true');
     document.body.appendChild(garland);
-
-    /* --- Снежная шапка на навигации --- */
-    var nav = document.querySelector('.site-nav');
-    if (nav) {
-        var cap = document.createElement('div');
-        cap.className = 'ny-snowcap';
-        cap.setAttribute('aria-hidden', 'true');
-        nav.appendChild(cap);
-    }
 
     /* --- Колпак Деда Мороза на логотипе --- */
     var brand = document.querySelector('.site-nav__brand');
