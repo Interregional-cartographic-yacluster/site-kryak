@@ -14,6 +14,7 @@
 @media(max-width:1080px){.main-nav>button>span:last-child,.main-nav>a>span:last-child,.more-trigger>span:nth-child(2){display:none}.role-switch{min-width:132px}.quick-grid,.metric-grid{grid-template-columns:repeat(2,1fr)}.service-grid,.project-grid{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr}}
 @media(max-width:720px){body{padding:10px}.topbar{top:8px;min-height:64px;padding:8px 10px}.brand div,.main-nav,.role-switch label,.top-actions .icon-btn{display:none}.role-switch{min-width:118px;margin-left:auto}.auth-btn{padding:0 9px}.development-banner{margin:14px 0}.content{padding-bottom:92px}.hero{min-height:330px;padding:28px 22px}.hero h1{font-size:36px}.quick-grid,.service-grid,.project-grid,.metric-grid,.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.page-head{align-items:flex-start;flex-direction:column}.section-title{align-items:flex-start}.facts .fact{grid-template-columns:1fr;gap:4px}.mobile-nav{position:fixed;left:8px;right:8px;bottom:7px;z-index:60;display:grid;grid-template-columns:repeat(4,1fr);padding:7px 5px max(7px,env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:15px;background:#fff;box-shadow:0 -8px 28px rgba(42,34,70,.13)}.mobile-nav button{display:grid;gap:2px;place-items:center;padding:4px;border:0;background:none;color:#6d6678;font-size:8px}.mobile-nav b{font-size:16px}.prototype-note{display:none}.task{grid-template-columns:auto 1fr}.task>.tag{grid-column:2}.message{grid-template-columns:auto 1fr}.message time{grid-column:2}.table-wrap{border-radius:var(--radius)}}
 </style>
+<link rel="stylesheet" href="/assets/css/newyear.css">
 </head>
 <body>
 <div class="app">
@@ -140,5 +141,6 @@ window.addEventListener('popstate',()=>show(viewFromLocation(),null,'none'));
 setRole('citizen',true);show(viewFromLocation(),null,'replace');
 })();
 </script>
+<script src="/assets/js/newyear.js" defer></script>
 </body>
 </html>
