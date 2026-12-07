@@ -26,19 +26,6 @@
     50%      { filter: brightness(1.3); }
 }
 
-/* Снежная шапка на навигации */
-.site-nav .ny-snowcap {
-    position: absolute;
-    top: -9px;
-    left: -6px;
-    right: -6px;
-    height: 10px;
-    pointer-events: none;
-    background:
-        radial-gradient(circle at 8px 4px, #ffffff 0 4px, rgba(255, 255, 255, 0.92) 4px 5.2px, transparent 6px) 0 0 / 17px 10px repeat-x;
-    filter: drop-shadow(0 2px 2px rgba(90, 74, 158, 0.18));
-}
-
 /* Колпак Деда Мороза на логотипе «КРЯК» в навигации */
 .site-nav__brand {
     position: relative;
