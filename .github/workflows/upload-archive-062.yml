@@ -1,0 +1,27 @@
+name: Загрузить архив №062 в релиз
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v7
+
+      - name: Загрузить архив №062 в релиз archive-files-v1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp "documents/archive-062.pdf" /tmp/archive-062.pdf
+          gh release upload archive-files-v1 /tmp/archive-062.pdf --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Проверить ассет
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view archive-files-v1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "archive-062.pdf") | {name, size}'
