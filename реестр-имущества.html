@@ -146,68 +146,90 @@
             font-weight: 600;
         }
 
-        .table-wrap {
-            overflow-x: auto;
+        .item-card {
             border: 1px solid #e8e3f5;
             border-radius: 14px;
+            padding: 20px 22px;
+            margin-bottom: 18px;
+            background: #fff;
         }
 
-        .registry-table {
-            width: 100%;
-            min-width: 760px;
-            border-collapse: collapse;
-        }
-
-        .registry-table th {
-            padding: 12px 14px;
-            background: #f1eefc;
-            color: #7260c2;
-            font-size: 0.76rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.07em;
-            text-align: left;
-            white-space: nowrap;
-        }
-
-        .registry-table td {
-            padding: 12px 14px;
-            border-top: 1px solid #eeebf8;
-            font-size: 0.92rem;
-            vertical-align: top;
-        }
-
-        .registry-table tbody tr:nth-child(even) {
-            background: #faf9fe;
-        }
-
-        .registry-table tr:target {
+        .item-card:target {
             background: #fff3d6;
         }
 
-        .inv-num {
+        .item-card__head {
+            display: flex;
+            align-items: baseline;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0ecff;
+        }
+
+        .item-card__inv {
             color: #7260c2;
             font-weight: 700;
+            font-size: 1.25rem;
             white-space: nowrap;
         }
 
-        .empty-state {
-            display: none;
-            padding: 44px 20px;
-            text-align: center;
+        .item-card__name {
+            font-weight: 700;
+            font-size: 1.02rem;
+            color: #302d3b;
+        }
+
+        .item-card__fields {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            font-size: 0.92rem;
+        }
+
+        .item-card__fields li {
+            display: grid;
+            grid-template-columns: 230px 1fr;
+            gap: 12px;
+            padding: 4px 0;
+        }
+
+        .item-card__fields .f-name {
             color: #7a7490;
         }
 
-        .empty-state .empty-icon {
-            font-size: 2.6rem;
-            display: block;
-            margin-bottom: 12px;
+        .item-card__fields .f-value {
+            color: #302d3b;
         }
 
-        .empty-state p {
-            max-width: 480px;
-            margin: 0 auto;
-            font-size: 0.95rem;
+        .badge {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            vertical-align: middle;
+        }
+
+        .badge--ok {
+            background: #e8f6f0;
+            color: #326a57;
+        }
+
+        .archive-ref {
+            margin-top: 26px;
+            padding: 16px 20px;
+            background: #f6f4fd;
+            border: 1px solid #e8e3f5;
+            border-radius: 12px;
+            font-size: 0.92rem;
+            color: #5a5468;
+        }
+
+        .archive-ref a {
+            color: #7260c2;
+            font-weight: 700;
         }
 
         .no-results {
@@ -234,6 +256,18 @@
 
             .page-header {
                 font-size: 1.45em;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .item-card__fields li {
+                grid-template-columns: 1fr;
+                gap: 1px;
+                padding: 6px 0;
+            }
+
+            .item-card__fields li + li {
+                border-top: 1px dashed #eeebf8;
             }
         }
 
@@ -495,48 +529,76 @@
             <div class="sticker-note">
                 <h2>Как устроена инвентарная наклейка</h2>
                 <ul>
-                    <li><strong>Инвентарный номер</strong> вида «ИМ-001» уникален и присваивается единице имущества один раз.</li>
+                    <li><strong>Инвентарный номер</strong> вида «Т-001» уникален и присваивается единице имущества один раз.</li>
                     <li><strong>QR-код</strong> ведёт на эту страницу — просканируйте и найдите предмет в реестре по номеру.</li>
                     <li>Наклейка повреждена, номер не находится в реестре или данные не совпадают — сообщите руководству движения.</li>
                 </ul>
             </div>
 
-            <div class="search-container" id="searchContainer">
+            <div class="search-container">
                 <div class="search-wrapper">
                     <div class="search-icon">🔍</div>
-                    <input type="text" class="search-input" placeholder="Поиск по реестру: номер, название, место..." id="searchInput">
+                    <input type="text" class="search-input" placeholder="Поиск по реестру: номер, название, серийный..." id="searchInput">
                     <button class="clear-search" id="clearSearch" type="button" aria-label="Очистить поиск">×</button>
                 </div>
                 <div class="search-results" id="searchResults"></div>
             </div>
 
-            <div class="table-wrap" id="tableWrap">
-                <table class="registry-table">
-                    <thead>
-                        <tr>
-                            <th>Инв. №</th>
-                            <th>Наименование</th>
-                            <th>Категория</th>
-                            <th>Где находится</th>
-                            <th>Состояние</th>
-                            <th>Примечания</th>
-                        </tr>
-                    </thead>
-                    <tbody id="registryBody">
-                    </tbody>
-                </table>
-            </div>
+            <div id="itemsList">
+                <article class="item-card" id="т-001">
+                    <div class="item-card__head">
+                        <span class="item-card__inv">Т-001</span>
+                        <span class="item-card__name">Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»</span>
+                        <span class="badge badge--ok">Доступно</span>
+                    </div>
+                    <ul class="item-card__fields">
+                        <li><span class="f-name">Тип записи</span><span class="f-value">Оборудование</span></li>
+                        <li><span class="f-name">Серийный номер</span><span class="f-value">VCY8142968</span></li>
+                        <li><span class="f-name">Отделение</span><span class="f-value">Курское региональное отделение</span></li>
+                        <li><span class="f-name">Место хранения</span><span class="f-value">—</span></li>
+                        <li><span class="f-name">Владелец</span><span class="f-value">Роман Сергеевич Бугаенко</span></li>
+                        <li><span class="f-name">Ответственный хранитель</span><span class="f-value">Роман Сергеевич Бугаенко</span></li>
+                        <li><span class="f-name">Дата постановки на учёт</span><span class="f-value">30.09.2026</span></li>
+                        <li><span class="f-name">Статус</span><span class="f-value">Доступно</span></li>
+                        <li><span class="f-name">Состояние</span><span class="f-value">Хорошее</span></li>
+                        <li><span class="f-name">Упаковка</span><span class="f-value">—</span></li>
+                        <li><span class="f-name">Как поступило</span><span class="f-value">Был приобретён законными представителями (родителями) Бугаенко Романа Сергеевича и передан ему в пользование на безвозмездной основе</span></li>
+                        <li><span class="f-name">Примечания</span><span class="f-value">—</span></li>
+                    </ul>
+                </article>
 
-            <div class="empty-state" id="emptyState">
-                <span class="empty-icon">📦</span>
-                <p>Реестр формируется: позиции имущества появляются здесь по мере инвентаризации движения.</p>
+                <article class="item-card" id="т-002">
+                    <div class="item-card__head">
+                        <span class="item-card__inv">Т-002</span>
+                        <span class="item-card__name">Сканер «Epson Perfection 39V II» планшетный А4</span>
+                        <span class="badge badge--ok">Доступно</span>
+                    </div>
+                    <ul class="item-card__fields">
+                        <li><span class="f-name">Тип записи</span><span class="f-value">Оборудование</span></li>
+                        <li><span class="f-name">Серийный номер</span><span class="f-value">XC24012998</span></li>
+                        <li><span class="f-name">Отделение</span><span class="f-value">Курское региональное отделение</span></li>
+                        <li><span class="f-name">Место хранения</span><span class="f-value">—</span></li>
+                        <li><span class="f-name">Владелец</span><span class="f-value">Роман Сергеевич Бугаенко</span></li>
+                        <li><span class="f-name">Ответственный хранитель</span><span class="f-value">Роман Сергеевич Бугаенко</span></li>
+                        <li><span class="f-name">Дата постановки на учёт</span><span class="f-value">01.10.2026</span></li>
+                        <li><span class="f-name">Статус</span><span class="f-value">Доступно</span></li>
+                        <li><span class="f-name">Состояние</span><span class="f-value">Новое</span></li>
+                        <li><span class="f-name">Упаковка</span><span class="f-value">—</span></li>
+                        <li><span class="f-name">Как поступило</span><span class="f-value">Был приобретён законными представителями (родителями) Бугаенко Романа Сергеевича и передан ему в пользование на безвозмездной основе</span></li>
+                        <li><span class="f-name">Примечания</span><span class="f-value">—</span></li>
+                    </ul>
+                </article>
             </div>
 
             <div class="no-results" id="noResults">
-                По запросу ничего не найдено. Попробуйте инвентарный номер (например, ИМ-001) или название предмета.
+                По запросу ничего не найдено. Попробуйте инвентарный номер (например, Т-001) или название предмета.
             </div>
 
-            <p class="updated-line">Реестр ведётся руководством движения · Страница обновлена 11 декабря 2026 года</p>
+            <div class="archive-ref">
+                Архивные материалы движения — документы, издания, дипломы и награды (карточки №001–061) — учтены отдельными карточками и опубликованы на странице <a href="/наш-архив">«Наш архив»</a>.
+            </div>
+
+            <p class="updated-line">Реестр ведётся руководством движения · Страница обновлена 18 декабря 2026 года</p>
         </div>
     </div>
 
@@ -576,30 +638,17 @@
     const input = document.getElementById('searchInput');
     const clearButton = document.getElementById('clearSearch');
     const results = document.getElementById('searchResults');
-    const tbody = document.getElementById('registryBody');
-    const tableWrap = document.getElementById('tableWrap');
-    const searchBox = document.getElementById('searchContainer');
-    const emptyState = document.getElementById('emptyState');
     const noResults = document.getElementById('noResults');
-    if (!input || !tbody) return;
-
-    const rows = Array.from(tbody.querySelectorAll('tr'));
-
-    if (rows.length === 0) {
-        if (searchBox) searchBox.style.display = 'none';
-        if (tableWrap) tableWrap.style.display = 'none';
-        if (noResults) noResults.style.display = 'none';
-        if (emptyState) emptyState.style.display = 'block';
-        return;
-    }
+    const cards = Array.from(document.querySelectorAll('.item-card'));
+    if (!input || cards.length === 0) return;
 
     function applyFilter() {
         const term = input.value.trim().toLowerCase();
         clearButton.style.display = term ? 'flex' : 'none';
         let visible = 0;
-        rows.forEach((row) => {
-            const match = row.textContent.toLowerCase().indexOf(term) !== -1;
-            row.style.display = match ? '' : 'none';
+        cards.forEach((card) => {
+            const match = card.textContent.toLowerCase().indexOf(term) !== -1;
+            card.style.display = match ? '' : 'none';
             if (match) visible += 1;
         });
         if (term) {
