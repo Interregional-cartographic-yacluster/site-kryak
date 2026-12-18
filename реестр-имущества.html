@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>МХ «КРЯК» — Реестр имущества</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Реестр имущества МХ «КРЯК»: инвентарные номера и данные о предметах. Открывается сканированием QR-кода с инвентарной наклейки.">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #8f7ed6;
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .documents-container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 15px 40px rgba(106, 90, 205, 0.15);
+            padding: 30px;
+            border: 1px solid #e6e1ff;
+        }
+
+        .page-header {
+            color: #8f7ed6;
+            text-align: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0ecff;
+            font-weight: 700;
+            font-size: 1.8em;
+            text-shadow: 0 2px 4px rgba(106, 90, 205, 0.1);
+        }
+
+        .page-lead {
+            max-width: 780px;
+            margin: 0 auto 22px;
+            text-align: center;
+            color: #5a5468;
+            font-size: 0.98rem;
+        }
+
+        .sticker-note {
+            max-width: 780px;
+            margin: 0 auto 26px;
+            padding: 16px 20px;
+            background: #f6f4fd;
+            border: 1px solid #e8e3f5;
+            border-left: 4px solid #8f7ed6;
+            border-radius: 12px;
+        }
+
+        .sticker-note h2 {
+            margin: 0 0 8px;
+            color: #7260c2;
+            font-size: 1.02rem;
+            font-weight: 700;
+        }
+
+        .sticker-note ul {
+            padding-left: 20px;
+            color: #5a5468;
+            font-size: 0.92rem;
+        }
+
+        .sticker-note li + li {
+            margin-top: 5px;
+        }
+
+        .search-container {
+            margin-bottom: 22px;
+        }
+
+        .search-wrapper {
+            display: flex;
+            align-items: center;
+            position: relative;
+            width: 100%;
+        }
+
+        .search-input {
+            flex: 1;
+            width: 100%;
+            padding: 13px 46px 13px 44px;
+            border: 2px solid #e6e1ff;
+            border-radius: 12px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1rem;
+            color: #333;
+            background: #faf9fe;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .search-input:focus {
+            border-color: #8f7ed6;
+            background: white;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            font-size: 1rem;
+            pointer-events: none;
+            opacity: 0.55;
+        }
+
+        .clear-search {
+            position: absolute;
+            right: 10px;
+            width: 30px;
+            height: 30px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            border: 0;
+            border-radius: 50%;
+            background: #e8e3f5;
+            color: #5a5468;
+            font-size: 1.1rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .clear-search:hover {
+            background: #ddd6f2;
+        }
+
+        .search-results {
+            margin-top: 8px;
+            min-height: 1.3em;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid #e8e3f5;
+            border-radius: 14px;
+        }
+
+        .registry-table {
+            width: 100%;
+            min-width: 760px;
+            border-collapse: collapse;
+        }
+
+        .registry-table th {
+            padding: 12px 14px;
+            background: #f1eefc;
+            color: #7260c2;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .registry-table td {
+            padding: 12px 14px;
+            border-top: 1px solid #eeebf8;
+            font-size: 0.92rem;
+            vertical-align: top;
+        }
+
+        .registry-table tbody tr:nth-child(even) {
+            background: #faf9fe;
+        }
+
+        .registry-table tr:target {
+            background: #fff3d6;
+        }
+
+        .inv-num {
+            color: #7260c2;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .empty-state {
+            display: none;
+            padding: 44px 20px;
+            text-align: center;
+            color: #7a7490;
+        }
+
+        .empty-state .empty-icon {
+            font-size: 2.6rem;
+            display: block;
+            margin-bottom: 12px;
+        }
+
+        .empty-state p {
+            max-width: 480px;
+            margin: 0 auto;
+            font-size: 0.95rem;
+        }
+
+        .no-results {
+            display: none;
+            padding: 26px 20px;
+            text-align: center;
+            color: #a34848;
+            background: #faecec;
+            border-radius: 12px;
+            font-size: 0.92rem;
+        }
+
+        .updated-line {
+            margin-top: 24px;
+            text-align: center;
+            color: #8a84a0;
+            font-size: 0.82rem;
+        }
+
+        @media (max-width: 720px) {
+            .documents-container {
+                padding: 20px 16px;
+            }
+
+            .page-header {
+                font-size: 1.45em;
+            }
+        }
+
+        /* Общая навигация сайта */
+        .site-nav {
+            position: sticky;
+            top: 12px;
+            z-index: 1000;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto 24px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            color: #333;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            backdrop-filter: blur(14px);
+        }
+        .site-nav__brand {
+            color: #7260c2;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .site-nav__links {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            list-style: none;
+        }
+        .site-nav__links a,
+        .site-nav summary {
+            display: block;
+            padding: 9px 13px;
+            border-radius: 10px;
+            color: #4b4659;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+        .site-nav__links a:hover,
+        .site-nav summary:hover,
+        .site-nav details[open] > summary {
+            color: #7260c2;
+            background: #f1eefc;
+        }
+        .site-nav details { position: relative; }
+        .site-nav summary { list-style: none; }
+        .site-nav summary::-webkit-details-marker { display: none; }
+        .site-nav summary::after { content: ' ▾'; }
+        .site-nav details[open] > summary::after { content: ' ▴'; }
+        .site-nav__submenu {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: min(330px, calc(100vw - 40px));
+            padding: 8px;
+            list-style: none;
+            background: #fff;
+            border: 1px solid #e8e3f5;
+            border-radius: 14px;
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.15);
+        }
+        .site-nav__submenu li + li { margin-top: 3px; }
+        .site-nav__submenu a { white-space: normal; }
+        .site-nav__submenu .site-nav__submenu {
+            position: static;
+            width: 100%;
+            margin: 4px 0 0;
+            padding: 5px 0 5px 10px;
+            border: 0;
+            border-left: 2px solid #e8e3f5;
+            border-radius: 0;
+            box-shadow: none;
+            background: #faf9fe;
+        }
+        .site-nav__submenu summary { white-space: normal; }
+        @media (max-width: 720px) {
+            .site-nav { align-items: flex-start; flex-direction: column; gap: 5px; }
+            .site-nav__links { width: 100%; align-items: stretch; flex-direction: column; }
+            .site-nav__links > li > a, .site-nav summary { padding: 8px 10px; }
+            .site-nav__submenu { position: static; width: 100%; margin-top: 4px; box-shadow: none; }
+        }
+            /* Общий подвал сайта */
+        .site-footer {
+            width: 100%;
+            max-width: 1200px;
+            margin: 40px auto 0;
+            padding: 24px 28px;
+            color: #4b4659;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            font-family: 'Montserrat', sans-serif;
+            text-align: left;
+        }
+        .site-footer__copyright {
+            margin: 0 0 10px;
+            color: #7260c2;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        .site-footer__legal {
+            margin: 0;
+            font-size: 0.82rem;
+            line-height: 1.65;
+        }
+        @media (max-width: 576px) {
+            .site-footer {
+                margin-top: 28px;
+                padding: 20px 18px;
+            }
+            .site-footer__copyright { font-size: 0.92rem; }
+            .site-footer__legal { font-size: 0.76rem; }
+        }
+
+        /* Компактное мобильное меню */
+        .site-nav__toggle {
+            display: none;
+            width: 44px;
+            height: 44px;
+            padding: 9px;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 5px;
+            color: #333;
+            background: transparent;
+            border: 0;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .site-nav__toggle:hover,
+        .site-nav__toggle:focus-visible { background: #f1eefc; }
+        .site-nav__toggle:focus-visible { outline: 3px solid rgba(114, 96, 194, 0.35); }
+        .site-nav__toggle span {
+            width: 25px;
+            height: 3px;
+            display: block;
+            background: currentColor;
+            border-radius: 3px;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+        @media (max-width: 720px) {
+            .site-nav {
+                align-items: center;
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 4px 10px;
+                padding: 7px 12px;
+            }
+            .site-nav__toggle { display: flex; margin-left: auto; }
+            .site-nav__links {
+                display: none;
+                flex: 0 0 100%;
+                width: 100%;
+                align-items: stretch;
+                flex-direction: column;
+                padding-top: 4px;
+                border-top: 1px solid #e8e3f5;
+            }
+            .site-nav.is-open {
+                max-height: calc(100vh - 24px);
+                overflow-y: auto;
+            }
+            .site-nav.is-open .site-nav__links { display: flex; }
+            .site-nav.is-open .site-nav__toggle span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+            .site-nav.is-open .site-nav__toggle span:nth-child(2) { opacity: 0; }
+            .site-nav.is-open .site-nav__toggle span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+        }
+
+    </style>
+<link rel="stylesheet" href="/assets/css/navigation-nowrap.css">
+<link rel="stylesheet" href="/assets/css/local-fonts.css">
+<link rel="stylesheet" href="/assets/css/newyear.css">
+</head>
+<body>
+<nav class="site-nav" aria-label="Основная навигация">
+    <a class="site-nav__brand" href="/главная">КРЯК</a>
+    <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-nav-menu" aria-label="Открыть меню">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+    <ul class="site-nav__links" id="site-nav-menu">
+        <li><a href="/главная">Главная</a></li>
+        <li><a href="/карта-деятельности">Карта деятельности</a></li>
+        <li>
+            <details>
+                <summary>УрбанХаб</summary>
+                <ul class="site-nav__submenu">
+                    <li><a href="/урбанхаб/вырубки-курск">Карта вырубок Курской области</a></li>
+                    <li><a href="/урбанхаб/незаконные-стоянки-курск">Карта стихийных парковок Курска</a></li>
+                    <li><a href="/урбанхаб/окн-курск">Карта ОКН Курской области</a></li>
+                </ul>
+            </details>
+        </li>
+        <li>
+            <details>
+                <summary>Яндекс Карты</summary>
+                <ul class="site-nav__submenu">
+                    <li><a href="/яндекс-карты/что-такое-няк">Что такое НЯК?</a></li>
+                    <li><a href="/яндекс-карты/3d-карты">3D-карты</a></li>
+                </ul>
+            </details>
+        </li>
+        <li>
+            <details>
+                <summary>Наши контакты</summary>
+                <ul class="site-nav__submenu">
+                    <li><a href="/наши-контакты/президент-движения">Президент движения</a></li>
+                    <li>
+                        <details>
+                            <summary>Советы</summary>
+                            <ul class="site-nav__submenu">
+                                <li><a href="/наши-контакты/советы/совет-движения">Совет Движения</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                    <li>
+                        <details>
+                            <summary>Отделения</summary>
+                            <ul class="site-nav__submenu">
+                                <li><a href="/наши-контакты/отделения/курск">Курск</a></li>
+                                <li><a href="/наши-контакты/отделения/киров">Киров</a></li>
+                                <li><a href="/наши-контакты/отделения/великий-новгород">Великий Новгород</a></li>
+                                <li><a href="/наши-контакты/отделения/нижний-новгород">Нижний Новгород</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                </ul>
+            </details>
+        </li>
+        <li><a href="/история">История</a></li>
+        <li><a href="/наш-архив">Наш архив</a></li>
+        <li><a href="/брендбук">Брендбук</a></li>
+    </ul>
+</nav>
+
+    <div class="container">
+        <div class="documents-container">
+            <h1 class="page-header">Реестр имущества МХ «КРЯК»</h1>
+
+            <p class="page-lead">Единый реестр имущества молодёжного общественного движения «Межрегиональный картографический Я-кластер». Каждая единица имущества помечена инвентарной наклейкой с номером и QR-кодом — сканирование кода открывает эту страницу, где можно сверить данные о предмете.</p>
+
+            <div class="sticker-note">
+                <h2>Как устроена инвентарная наклейка</h2>
+                <ul>
+                    <li><strong>Инвентарный номер</strong> вида «ИМ-001» уникален и присваивается единице имущества один раз.</li>
+                    <li><strong>QR-код</strong> ведёт на эту страницу — просканируйте и найдите предмет в реестре по номеру.</li>
+                    <li>Наклейка повреждена, номер не находится в реестре или данные не совпадают — сообщите руководству движения.</li>
+                </ul>
+            </div>
+
+            <div class="search-container" id="searchContainer">
+                <div class="search-wrapper">
+                    <div class="search-icon">🔍</div>
+                    <input type="text" class="search-input" placeholder="Поиск по реестру: номер, название, место..." id="searchInput">
+                    <button class="clear-search" id="clearSearch" type="button" aria-label="Очистить поиск">×</button>
+                </div>
+                <div class="search-results" id="searchResults"></div>
+            </div>
+
+            <div class="table-wrap" id="tableWrap">
+                <table class="registry-table">
+                    <thead>
+                        <tr>
+                            <th>Инв. №</th>
+                            <th>Наименование</th>
+                            <th>Категория</th>
+                            <th>Где находится</th>
+                            <th>Состояние</th>
+                            <th>Примечания</th>
+                        </tr>
+                    </thead>
+                    <tbody id="registryBody">
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="empty-state" id="emptyState">
+                <span class="empty-icon">📦</span>
+                <p>Реестр формируется: позиции имущества появляются здесь по мере инвентаризации движения.</p>
+            </div>
+
+            <div class="no-results" id="noResults">
+                По запросу ничего не найдено. Попробуйте инвентарный номер (например, ИМ-001) или название предмета.
+            </div>
+
+            <p class="updated-line">Реестр ведётся руководством движения · Страница обновлена 11 декабря 2026 года</p>
+        </div>
+    </div>
+
+<footer class="site-footer">
+    <p class="site-footer__copyright">© МХ «КРЯК», 2022–2026</p>
+    <p class="site-footer__legal">Материалы принадлежат участникам молодёжного общественного движения «Межрегиональный картографический Я-кластер» как авторам, на основании п. 4.5 Устава движения. Использование материалов, размещённых на этом сайте, возможно только при обязательном указании автора и ссылки на источник.</p>
+</footer>
+
+<script>
+(function () {
+    const nav = document.querySelector('.site-nav');
+    const toggle = nav && nav.querySelector('.site-nav__toggle');
+    if (!nav || !toggle) return;
+
+    const setOpen = (open) => {
+        nav.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
+    };
+
+    toggle.addEventListener('click', () => setOpen(!nav.classList.contains('is-open')));
+    nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+    window.matchMedia('(min-width: 721px)').addEventListener('change', (event) => {
+        if (event.matches) setOpen(false);
+    });
+})();
+</script>
+
+<script>
+(function () {
+    const input = document.getElementById('searchInput');
+    const clearButton = document.getElementById('clearSearch');
+    const results = document.getElementById('searchResults');
+    const tbody = document.getElementById('registryBody');
+    const tableWrap = document.getElementById('tableWrap');
+    const searchBox = document.getElementById('searchContainer');
+    const emptyState = document.getElementById('emptyState');
+    const noResults = document.getElementById('noResults');
+    if (!input || !tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+
+    if (rows.length === 0) {
+        if (searchBox) searchBox.style.display = 'none';
+        if (tableWrap) tableWrap.style.display = 'none';
+        if (noResults) noResults.style.display = 'none';
+        if (emptyState) emptyState.style.display = 'block';
+        return;
+    }
+
+    function applyFilter() {
+        const term = input.value.trim().toLowerCase();
+        clearButton.style.display = term ? 'flex' : 'none';
+        let visible = 0;
+        rows.forEach((row) => {
+            const match = row.textContent.toLowerCase().indexOf(term) !== -1;
+            row.style.display = match ? '' : 'none';
+            if (match) visible += 1;
+        });
+        if (term) {
+            results.textContent = 'Найдено позиций: ' + visible;
+            results.style.color = visible ? '#8f7ed6' : '#ff6b6b';
+            noResults.style.display = visible ? 'none' : 'block';
+        } else {
+            results.textContent = '';
+            noResults.style.display = 'none';
+        }
+    }
+
+    input.addEventListener('input', applyFilter);
+    clearButton.addEventListener('click', () => {
+        input.value = '';
+        applyFilter();
+        input.focus();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && input.value !== '') {
+            input.value = '';
+            applyFilter();
+        }
+    });
+})();
+</script>
+
+<script src="/assets/js/newyear.js" defer></script>
+</body>
+</html>
