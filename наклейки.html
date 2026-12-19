@@ -326,9 +326,7 @@
             .entry-row .i-mfr { grid-column: 2 / 3; grid-row: 1; }
             .entry-row .i-name { grid-column: 1 / 3; grid-row: 2; }
             .entry-row .i-serial { grid-column: 1 / 2; grid-row: 3; }
-            .entry-row .i-date { grid-column: 2 / 3; grid-row: 3; }
-            .entry-row .i-loc { grid-column: 1 / 2; grid-row: 4; }
-            .entry-row .entry-del { grid-column: 2 / 3; grid-row: 4; }
+            .entry-row .entry-del { grid-column: 2 / 3; grid-row: 3; }
         }
 
         @media print {
@@ -617,7 +615,7 @@
             <div class="gen-note">
                 <h2>Как печатать</h2>
                 <ol>
-                    <li>Заполните позиции в списке ниже или нажмите «Подставить Т-001–Т-003»: номер, производитель, наименование, серийный № / артикул, дата учёта, место. Пустая позиция — это наклейка под ручное заполнение (пунктирные линии).</li>
+                    <li>Заполните позиции в списке ниже или нажмите «Подставить Т-001–Т-003»: номер, производитель, наименование, серийный № / артикул. Пустая позиция — это наклейка под ручное заполнение (пунктирные линии).</li>
                     <li>Нажмите «Печать» (или Ctrl+P). В настройках печати: бумага A4, ориентация книжная, масштаб 100%, поля — по умолчанию, включите опцию «Фон / Background graphics».</li>
                     <li>На каждом листе — 10 наклеек. Режьте по фиолетовой рамке, уголки-метки не нужны: рамка сама является линией реза.</li>
                     <li>QR-код у всех наклеек одинаковый — он ведёт на страницу реестра имущества. Записи в реестре добавляет руководство движения.</li>
@@ -682,18 +680,16 @@
     const PER_SHEET = 10;
 
     const PRESET = [
-        { inv: "Т-001", mfr: "Kyocera", name: "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»", serial: "VCY8142968", date: "30.09.2026", loc: "" },
-        { inv: "Т-002", mfr: "Epson", name: "Сканер «Epson Perfection 39V II» планшетный А4", serial: "XC24012998", date: "01.10.2026", loc: "" },
-        { inv: "Т-003", mfr: "Roborock", name: "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S", serial: "SDJQR03RR", date: "18.12.2026", loc: "" }
+        { inv: "Т-001", mfr: "Kyocera", name: "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»", serial: "VCY8142968" },
+        { inv: "Т-002", mfr: "Epson", name: "Сканер «Epson Perfection 39V II» планшетный А4", serial: "XC24012998" },
+        { inv: "Т-003", mfr: "Roborock", name: "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S", serial: "SDJQR03RR" }
     ];
 
     const FIELDS = [
         { f: "inv", cls: "i-inv", ph: "Т-004", label: "Инвентарный номер" },
         { f: "name", cls: "i-name", ph: "Наименование", label: "Наименование" },
         { f: "mfr", cls: "i-mfr", ph: "Производитель", label: "Производитель" },
-        { f: "serial", cls: "i-serial", ph: "Серийный № / артикул", label: "Серийный номер или артикул" },
-        { f: "date", cls: "i-date", ph: "Дата учёта (дд.мм.гггг)", label: "Дата постановки на учёт" },
-        { f: "loc", cls: "i-loc", ph: "Где находится (необязательно)", label: "Где находится" }
+        { f: "serial", cls: "i-serial", ph: "Серийный № / артикул", label: "Серийный номер или артикул" }
     ];
 
     const entriesEl = document.getElementById("entries");
@@ -753,9 +749,7 @@
             + fieldHTML("Инвентарный №", g("inv"), false, true)
             + fieldHTML("Производитель", g("mfr"))
             + '<div class="s-f s-f--wide"><span>Наименование</span>' + (g("name") ? '<div class="v">' + esc(g("name")) + '</div>' : fill(40)) + '</div>'
-            + fieldHTML("Серийный № / артикул", g("serial"), true)
-            + fieldHTML("Где находится", g("loc"))
-            + fieldHTML("Дата постановки на учёт", g("date"))
++ '<div class="s-f s-f--wide"><span>Серийный № / артикул</span>' + (g("serial") ? '<div class="v b">' + esc(g("serial")) + '</div>' : fill(30)) + '</div>'
             + '</div>'
             + '<div class="s-qr"><img alt="QR-код: реестр имущества" src="' + QR_SRC + '">'
             + '<span class="cap">Сканируйте код — откроется реестр имущества</span>'
