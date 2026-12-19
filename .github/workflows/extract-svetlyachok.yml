@@ -51,24 +51,13 @@ jobs:
             done
           else
             PAGES="${{ github.event.inputs.pages }}"
+            EXPANDED=$(IFS=','; read -ra PARTS <<< "$PAGES"; OUT=""; for part in "${PARTS[@]}"; do part=$(echo "$part" | xargs); [ -z "$part" ] && continue; if [[ "$part" == *-* ]]; then A=${part%-*}; B=${part#*-}; OUT="$OUT $(seq "$A" "$B")"; else OUT="$OUT $part"; fi; done; echo "$OUT")
+            echo "Страницы:$EXPANDED"
             for f in /tmp/svet/*.pdf; do
               base=$(basename "$f" .pdf)
-              python3 - "$PAGES" <<'PY' > /tmp/pagelist
-import sys
-out = []
-for part in sys.argv[1].split(','):
-    part = part.strip()
-    if '-' in part:
-        a, b = part.split('-')
-        out.extend(str(p) for p in range(int(a), int(b) + 1))
-    elif part:
-        out.append(part)
-print('\n'.join(out))
-PY
-              while read -r p; do
-                [ -z "$p" ] && continue
+              for p in $EXPANDED; do
                 pdftoppm -png -r 130 -f "$p" -l "$p" "$f" "documents/svetlyachok-extract/${base}-str${p}"
-              done < /tmp/pagelist
+              done
             done
           fi
           ls -la documents/svetlyachok-extract/
