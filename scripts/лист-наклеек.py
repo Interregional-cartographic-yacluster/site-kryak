@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Генератор листа A4 с 20 разными инвентарными наклейками Т-001…Т-020 (2×10, 96×27 мм).
+
+Данные заполненных позиций — в словаре DATA ниже (номер, производитель,
+наименование, подпись поля, серийный №/артикул). Остальные позиции выходят
+пустыми, с пунктирными линиями под ручное заполнение.
+
+Запуск:  python3 scripts/лист-наклеек.py
+Зависимости: pip install --break-system-packages pillow fonttools brotli zxing-cpp
+Выход:  documents/qr-коды/наклейки-а4-Т001-Т020-разные-20шт.pdf
+"""
+import os
+import tempfile
+
+from PIL import Image, ImageDraw, ImageFont
+from fontTools.ttLib import TTFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT_PDF = os.path.join(
+    ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т020-разные-20шт.pdf"
+)
+
+# ── данные заполненных позиций ────────────────────────────────────────────
+# (производитель, наименование, подпись поля, серийный № / артикул)
+DATA = {
+    "Т-001": (
+        "Kyocera",
+        "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»",
+        "Серийный №",
+        "VCY8142968",
+    ),
+    "Т-002": (
+        "Epson",
+        "Сканер «Epson Perfection 39V II» планшетный А4",
+        "Серийный №",
+        "XC24012998",
+    ),
+    "Т-003": (
+        "Roborock",
+        "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S (roborock.vacuum.m1s)",
+        "Серийный №",
+        "2202900299069",
+    ),
+}
+TOTAL = 20  # всего позиций на листе
+QR_URL = "https://www.yacluster-kryak.ru/реестр-имущества"
+
+# ── шрифты: конвертация woff2 → ttf во временный каталог ─────────────────
+FONT_DIR = tempfile.mkdtemp(prefix="kryak-fonts-")
+for w in (400, 700):
+    for part in ("cyrillic", "latin"):
+        src = os.path.join(ROOT, "assets", "fonts", f"montserrat-{part}-{w}.woff2")
+        tt = TTFont(src)
+        tt.flavor = None
+        tt.save(os.path.join(FONT_DIR, f"montserrat-{part}-{w}.ttf"))
+
+
+def _cmap(path):
+    return set(TTFont(path).getBestCmap().keys())
+
+
+CMAPS = {
+    "cyr400": _cmap(os.path.join(FONT_DIR, "montserrat-cyrillic-400.ttf")),
+    "cyr700": _cmap(os.path.join(FONT_DIR, "montserrat-cyrillic-700.ttf")),
+    "lat400": _cmap(os.path.join(FONT_DIR, "montserrat-latin-400.ttf")),
+    "lat700": _cmap(os.path.join(FONT_DIR, "montserrat-latin-700.ttf")),
+}
+
+_CACHE = {}
+
+
+def _fonts(weight, size):
+    key = (weight, size)
+    if key not in _CACHE:
+        _CACHE[key] = [
+            (
+                CMAPS[f"cyr{weight}"],
+                ImageFont.truetype(os.path.join(FONT_DIR, f"montserrat-cyrillic-{weight}.ttf"), size),
+            ),
+            (
+                CMAPS[f"lat{weight}"],
+                ImageFont.truetype(os.path.join(FONT_DIR, f"montserrat-latin-{weight}.ttf"), size),
+            ),
+            (None, ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", size)),
+        ]
+    return _CACHE[key]
+
+
+INK = (48, 45, 59)
+MUTED = (108, 102, 120)
+PURPLE = (114, 96, 194)
+BORDER = (186, 179, 212)
+LINE = (216, 211, 232)
+DOT = (150, 143, 175)
+W, H = 1160, 320  # 96 × 27 мм при печати на A4 300 dpi (2 колонки × 10 рядов)
+
+_d = None  # активный ImageDraw
+
+
+def _pick(weight, size, ch):
+    if not ch.strip():
+        return _fonts(weight, size)[1][1]
+    for cm, f in _fonts(weight, size):
+        if cm is not None and ord(ch) in cm:
+            return f
+        if cm is None:
+            return f
+    return _fonts(weight, size)[2][1]
+
+
+def _text(x, y_baseline, s, weight, size, color):
+    for ch in s:
+        f = _pick(weight, size, ch)
+        _d.text((x, y_baseline), ch, font=f, fill=color, anchor="ls")
+        x += _d.textlength(ch, font=f)
+    return x
+
+
+def _width(s, weight, size):
+    return sum(_d.textlength(ch, font=_pick(weight, size, ch)) for ch in s)
+
+
+def _fit(s, weight, start, maxw):
+    size = start
+    while size > 16 and _width(s, weight, size) > maxw:
+        size -= 2
+    return size
+
+
+def _wrap(name, size, maxw):
+    words = name.split()
+    lines, cur = [], ""
+    for w_ in words:
+        cand = (cur + " " + w_).strip()
+        if _width(cand, 400, size) <= maxw:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w_
+    lines.append(cur)
+    return lines
+
+
+LOGO = Image.open(os.path.join(ROOT, "assets", "documents", "new_logo_kryak.png"))
+LOGO = LOGO.convert("RGBA").resize((52, 52), Image.LANCZOS)
+QR = Image.open(os.path.join(ROOT, "documents", "qr-коды", "qr-реестр-имущества.png"))
+QR = QR.resize((240, 240), Image.NEAREST)
+
+X0, X1 = 268, 1146
+COLM = 700
+
+
+def sticker(inv, mfr=None, name=None, serial=None, serial_label="Серийный № / артикул"):
+    img = Image.new("RGB", (W, H), "white")
+    global _d
+    _d = ImageDraw.Draw(img)
+    _d.rounded_rectangle([3, 3, W - 3, H - 3], radius=20, outline=BORDER, width=3)
+    img.paste(LOGO, (16, 6), LOGO)
+    _text(80, 40, "МХ «КРЯК»", 700, 38, INK)
+    t = "Инвентарная наклейка"
+    ts = _fit(t, 400, 26, 320)
+    _text(W - 14 - _width(t, 400, ts), 36, t, 400, ts, MUTED)
+    _d.line([(16, 52), (W - 16, 52)], fill=LINE, width=2)
+    img.paste(QR, (14, 62))
+    # ряд 1: инвентарный номер + производитель
+    x_num = _text(X0, 94, "Инв. №", 400, 30, MUTED)
+    isz = _fit(inv, 700, 54, COLM - 24 - x_num)
+    _text(x_num + 12, 98, inv, 700, isz, INK)
+    _text(COLM, 94, "Производитель", 400, 26, MUTED)
+    if mfr:
+        msz = _fit(mfr, 400, 36, X1 - (COLM + 12))
+        _text(COLM + 12, 132, mfr, 400, msz, INK)
+    else:
+        _d.line([(COLM, 138), (X1, 138)], fill=DOT, width=2)
+    # ряд 2: наименование (до двух строк)
+    _text(X0, 164, "Наименование", 400, 26, MUTED)
+    if name:
+        size = 32
+        while size > 16:
+            lines = _wrap(name, size, X1 - X0)
+            if len(lines) <= 2:
+                break
+            size -= 2
+        _text(X0, 200, lines[0], 400, size, INK)
+        if len(lines) > 1:
+            _text(X0, 200 + size + 8, lines[1], 400, size, INK)
+    else:
+        _d.line([(X0, 204), (X1, 204)], fill=DOT, width=2)
+        _d.line([(X0, 244), (X1, 244)], fill=DOT, width=2)
+    # ряд 3: серийный № / артикул + домен
+    dom = "www.yacluster-kryak.ru"
+    dw = _width(dom, 700, 30)
+    _text(X1 - dw, 278, dom, 700, 30, PURPLE)
+    if serial:
+        sl = _text(X0, 282, serial_label, 400, 26, MUTED)
+        ssz = _fit(serial, 700, 44, (X1 - dw - 20) - sl - 16)
+        _text(sl + 12, 286, serial, 700, ssz, INK)
+    else:
+        _text(X0, 282, serial_label, 400, 26, MUTED)
+        _d.line([(X0 + 250, 288), (X1 - dw - 20, 288)], fill=DOT, width=2)
+    return img
+
+
+def main():
+    stickers = []
+    for i in range(1, TOTAL + 1):
+        inv = f"Т-{i:03d}"
+        if inv in DATA:
+            mfr, name, slabel, ser = DATA[inv]
+            stickers.append(sticker(inv, mfr, name, ser, slabel))
+        else:
+            stickers.append(sticker(inv))
+
+    sheet = Image.new("RGB", (2480, 3508), "white")  # A4 300 dpi
+    xs = [60, 1260]
+    y0, step = 100, 332
+    k = 0
+    for row in range(10):
+        for col in range(2):
+            sheet.paste(stickers[k], (xs[col], y0 + row * step))
+            k += 1
+    sheet.save(OUT_PDF, resolution=300)
+    print(f"лист сохранён: {OUT_PDF} ({TOTAL} наклеек, {len(DATA)} заполнено)")
+
+    # контроль: QR читается в масштабе печати
+    from zxingcpp import read_barcodes
+
+    r = read_barcodes(sheet)
+    ok = r and r[0].text == QR_URL
+    print(("QR OK: " + r[0].text) if ok else "QR FAIL")
+    if not ok:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
