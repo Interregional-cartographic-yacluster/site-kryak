@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>МХ «КРЯК» — Генератор инвентарных наклеек</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Служебный инструмент МХ «КРЯК»: подготовка и печать инвентарных наклеек на имущество — 10 наклеек на листе A4.">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #8f7ed6;
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .documents-container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 15px 40px rgba(106, 90, 205, 0.15);
+            padding: 30px;
+            border: 1px solid #e6e1ff;
+        }
+
+        .page-header {
+            color: #8f7ed6;
+            text-align: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0ecff;
+            font-weight: 700;
+            font-size: 1.8em;
+            text-shadow: 0 2px 4px rgba(106, 90, 205, 0.1);
+        }
+
+        .page-lead {
+            max-width: 820px;
+            margin: 0 auto 22px;
+            text-align: center;
+            color: #5a5468;
+            font-size: 0.98rem;
+        }
+
+        .gen-note {
+            max-width: 820px;
+            margin: 0 auto 24px;
+            padding: 16px 20px;
+            background: #f6f4fd;
+            border: 1px solid #e8e3f5;
+            border-left: 4px solid #8f7ed6;
+            border-radius: 12px;
+        }
+
+        .gen-note h2 {
+            margin: 0 0 8px;
+            color: #7260c2;
+            font-size: 1.02rem;
+            font-weight: 700;
+        }
+
+        .gen-note ol {
+            padding-left: 22px;
+            color: #5a5468;
+            font-size: 0.92rem;
+        }
+
+        .gen-note li + li {
+            margin-top: 6px;
+        }
+
+        .gen-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: 1px solid #cfc7ec;
+            border-radius: 11px;
+            background: #fff;
+            color: #4b4659;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .btn:hover {
+            background: #f1eefc;
+            color: #7260c2;
+        }
+
+        .btn--primary {
+            background: #7260c2;
+            border-color: #7260c2;
+            color: #fff;
+        }
+
+        .btn--primary:hover {
+            background: #6553b3;
+            color: #fff;
+        }
+
+        .entry-row {
+            display: grid;
+            grid-template-columns: 150px 1fr 1fr 44px;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: stretch;
+        }
+
+        .entry-row input {
+            padding: 10px 12px;
+            border: 2px solid #e6e1ff;
+            border-radius: 10px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.9rem;
+            color: #302d3b;
+            background: #faf9fe;
+            outline: none;
+            min-width: 0;
+        }
+
+        .entry-row input:focus {
+            border-color: #8f7ed6;
+            background: #fff;
+        }
+
+        .entry-row input.i-inv {
+            font-weight: 700;
+        }
+
+        .entry-del {
+            border: 1px solid #e8c7c7;
+            border-radius: 10px;
+            background: #fff;
+            color: #a34848;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .entry-del:hover {
+            background: #faecec;
+        }
+
+        .gen-count {
+            margin: 6px 0 22px;
+            color: #7260c2;
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+
+        .gen-sub {
+            margin: 0 0 12px;
+            color: #7260c2;
+            font-size: 1.05rem;
+        }
+
+        .print-preview {
+            background: #faf9fe;
+            border: 1px solid #e8e3f5;
+            border-radius: 14px;
+            padding: 20px;
+            overflow: auto;
+        }
+
+        /* Лист A4 и наклейки (мм — чтобы совпадало с печатью) */
+        .print-sheet {
+            display: grid;
+            grid-template-columns: repeat(2, 94mm);
+            grid-auto-rows: 50mm;
+            gap: 3mm;
+            justify-content: center;
+        }
+
+        .print-sheet + .print-sheet {
+            margin-top: 8mm;
+        }
+
+        .sticker {
+            position: relative;
+            display: flex;
+            border: 1.5px solid #7260c2;
+            border-radius: 4mm;
+            background: #fff;
+            overflow: hidden;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .s-qr {
+            width: 38mm;
+            height: 38mm;
+            margin: 4mm 0 4mm 3mm;
+            flex: 0 0 auto;
+        }
+
+        .s-body {
+            flex: 1;
+            padding: 3mm 3mm 0 2.5mm;
+            min-width: 0;
+        }
+
+        .s-brand {
+            font-size: 7.5pt;
+            color: #6c6678;
+        }
+
+        .s-brand b {
+            color: #7260c2;
+            font-weight: 700;
+        }
+
+        .s-inv {
+            margin-top: 1mm;
+            font-size: 8.5pt;
+            color: #6c6678;
+        }
+
+        .s-inv b {
+            font-size: 14pt;
+            color: #302d3b;
+            font-weight: 700;
+        }
+
+        .s-name {
+            margin-top: 1mm;
+            font-size: 7.5pt;
+            color: #302d3b;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .s-loc {
+            margin-top: 1mm;
+            font-size: 7pt;
+            color: #6c6678;
+        }
+
+        .s-loc b {
+            color: #302d3b;
+            font-weight: 700;
+        }
+
+        .s-foot {
+            position: absolute;
+            left: 3mm;
+            right: 3mm;
+            bottom: 1.5mm;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 2mm;
+            font-size: 6pt;
+            color: #6c6678;
+            border-top: 1px solid #e8e3f5;
+            padding-top: 1mm;
+        }
+
+        .s-foot b {
+            color: #7260c2;
+            font-size: 7.5pt;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .fill {
+            display: inline-block;
+            min-width: 28mm;
+            border-bottom: 1px dotted #b9b0d8;
+            height: 1em;
+        }
+
+        #printRoot {
+            display: none;
+        }
+
+        @media (max-width: 760px) {
+            .entry-row {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .entry-row .i-inv {
+                grid-column: 1 / 2;
+            }
+
+            .entry-del {
+                grid-column: 2 / 3;
+                grid-row: 1;
+            }
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm;
+            }
+
+            body {
+                background: #fff;
+                padding: 0;
+            }
+
+            .site-nav,
+            .container,
+            .site-footer {
+                display: none !important;
+            }
+
+            #printRoot {
+                display: block;
+            }
+
+            .print-sheet + .print-sheet {
+                margin-top: 0;
+                break-before: page;
+                page-break-before: always;
+            }
+        }
+
+        /* Общая навигация сайта */
+        .site-nav {
+            position: sticky;
+            top: 12px;
+            z-index: 1000;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto 24px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            color: #333;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            backdrop-filter: blur(14px);
+        }
+        .site-nav__brand {
+            color: #7260c2;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .site-nav__links {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            list-style: none;
+        }
+        .site-nav__links a,
+        .site-nav summary {
+            display: block;
+            padding: 9px 13px;
+            border-radius: 10px;
+            color: #4b4659;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+        .site-nav__links a:hover,
+        .site-nav summary:hover,
+        .site-nav details[open] > summary {
+            color: #7260c2;
+            background: #f1eefc;
+        }
+        .site-nav details { position: relative; }
+        .site-nav summary { list-style: none; }
+        .site-nav summary::-webkit-details-marker { display: none; }
+        .site-nav summary::after { content: ' ▾'; }
+        .site-nav details[open] > summary::after { content: ' ▴'; }
+        .site-nav__submenu {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: min(330px, calc(100vw - 40px));
+            padding: 8px;
+            list-style: none;
+            background: #fff;
+            border: 1px solid #e8e3f5;
+            border-radius: 14px;
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.15);
+        }
+        .site-nav__submenu li + li { margin-top: 3px; }
+        .site-nav__submenu a { white-space: normal; }
+        .site-nav__submenu .site-nav__submenu {
+            position: static;
+            width: 100%;
+            margin: 4px 0 0;
+            padding: 5px 0 5px 10px;
+            border: 0;
+            border-left: 2px solid #e8e3f5;
+            border-radius: 0;
+            box-shadow: none;
+            background: #faf9fe;
+        }
+        .site-nav__submenu summary { white-space: normal; }
+        @media (max-width: 720px) {
+            .site-nav { align-items: flex-start; flex-direction: column; gap: 5px; }
+            .site-nav__links { width: 100%; align-items: stretch; flex-direction: column; }
+            .site-nav__links > li > a, .site-nav summary { padding: 8px 10px; }
+            .site-nav__submenu { position: static; width: 100%; margin-top: 4px; box-shadow: none; }
+        }
+            /* Общий подвал сайта */
+        .site-footer {
+            width: 100%;
+            max-width: 1200px;
+            margin: 40px auto 0;
+            padding: 24px 28px;
+            color: #4b4659;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            font-family: 'Montserrat', sans-serif;
+            text-align: left;
+        }
+        .site-footer__copyright {
+            margin: 0 0 10px;
+            color: #7260c2;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        .site-footer__legal {
+            margin: 0;
+            font-size: 0.82rem;
+            line-height: 1.65;
+        }
+        @media (max-width: 576px) {
+            .site-footer {
+                margin-top: 28px;
+                padding: 20px 18px;
+            }
+            .site-footer__copyright { font-size: 0.92rem; }
+            .site-footer__legal { font-size: 0.76rem; }
+        }
+
+        /* Компактное мобильное меню */
+        .site-nav__toggle {
+            display: none;
+            width: 44px;
+            height: 44px;
+            padding: 9px;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 5px;
+            color: #333;
+            background: transparent;
+            border: 0;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .site-nav__toggle:hover,
+        .site-nav__toggle:focus-visible { background: #f1eefc; }
+        .site-nav__toggle:focus-visible { outline: 3px solid rgba(114, 96, 194, 0.35); }
+        .site-nav__toggle span {
+            width: 25px;
+            height: 3px;
+            display: block;
+            background: currentColor;
+            border-radius: 3px;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+        @media (max-width: 720px) {
+            .site-nav {
+                align-items: center;
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 4px 10px;
+                padding: 7px 12px;
+            }
+            .site-nav__toggle { display: flex; margin-left: auto; }
+            .site-nav__links {
+                display: none;
+                flex: 0 0 100%;
+                width: 100%;
+                align-items: stretch;
+                flex-direction: column;
+                padding-top: 4px;
+                border-top: 1px solid #e8e3f5;
+            }
+            .site-nav.is-open {
+                max-height: calc(100vh - 24px);
+                overflow-y: auto;
+            }
+            .site-nav.is-open .site-nav__links { display: flex; }
+            .site-nav.is-open .site-nav__toggle span:nth-child(1) { transform: translateY(8px) rotate(45deg); }
+            .site-nav.is-open .site-nav__toggle span:nth-child(2) { opacity: 0; }
+            .site-nav.is-open .site-nav__toggle span:nth-child(3) { transform: translateY(-8px) rotate(-45deg); }
+        }
+
+    </style>
+<link rel="stylesheet" href="/assets/css/navigation-nowrap.css">
+<link rel="stylesheet" href="/assets/css/local-fonts.css">
+<link rel="stylesheet" href="/assets/css/newyear.css">
+</head>
+<body>
+<nav class="site-nav" aria-label="Основная навигация">
+    <a class="site-nav__brand" href="/главная">КРЯК</a>
+    <button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-nav-menu" aria-label="Открыть меню">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+    <ul class="site-nav__links" id="site-nav-menu">
+        <li><a href="/главная">Главная</a></li>
+        <li><a href="/карта-деятельности">Карта деятельности</a></li>
+        <li>
+            <details>
+                <summary>УрбанХаб</summary>
+                <ul class="site-nav__submenu">
+                    <li><a href="/урбанхаб/вырубки-курск">Карта вырубок Курской области</a></li>
+                    <li><a href="/урбанхаб/незаконные-стоянки-курск">Карта стихийных парковок Курска</a></li>
+                    <li><a href="/урбанхаб/окн-курск">Карта ОКН Курской области</a></li>
+                </ul>
+            </details>
+        </li>
+        <li>
+            <details>
+                <summary>Яндекс Карты</summary>
+                <ul class="site-nav__submenu">
+                    <li><a href="/яндекс-карты/что-такое-няк">Что такое НЯК?</a></li>
+                    <li><a href="/яндекс-карты/3d-карты">3D-карты</a></li>
+                </ul>
+            </details>
+        </li>
+        <li>
+            <details>
+                <summary>Наши контакты</summary>
+                <ul class="site-nav__submenu">
+                    <li><a href="/наши-контакты/президент-движения">Президент движения</a></li>
+                    <li>
+                        <details>
+                            <summary>Советы</summary>
+                            <ul class="site-nav__submenu">
+                                <li><a href="/наши-контакты/советы/совет-движения">Совет Движения</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                    <li>
+                        <details>
+                            <summary>Отделения</summary>
+                            <ul class="site-nav__submenu">
+                                <li><a href="/наши-контакты/отделения/курск">Курск</a></li>
+                                <li><a href="/наши-контакты/отделения/киров">Киров</a></li>
+                                <li><a href="/наши-контакты/отделения/великий-новгород">Великий Новгород</a></li>
+                                <li><a href="/наши-контакты/отделения/нижний-новгород">Нижний Новгород</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                </ul>
+            </details>
+        </li>
+        <li><a href="/история">История</a></li>
+        <li><a href="/наш-архив">Наш архив</a></li>
+        <li><a href="/брендбук">Брендбук</a></li>
+    </ul>
+</nav>
+
+    <div class="container">
+        <div class="documents-container">
+            <h1 class="page-header">Генератор инвентарных наклеек</h1>
+
+            <p class="page-lead">Служебный инструмент МХ «КРЯК»: заполните позиции имущества прямо в браузере и распечатайте готовые наклейки — 10 штук на листе A4 (сетка 2×5, размер наклейки 94×50 мм). Данные никуда не отправляются и сохраняются только в вашем браузере.</p>
+
+            <div class="gen-note">
+                <h2>Как печатать</h2>
+                <ol>
+                    <li>Заполните позиции в списке ниже или нажмите «Подставить Т-001–Т-003». Пустая позиция — это наклейка под ручное заполнение (пунктирные линии).</li>
+                    <li>Нажмите «Печать» (или Ctrl+P). В настройках печати: бумага A4, ориентация книжная, масштаб 100%, поля — по умолчанию, включите опцию «Фон / Background graphics».</li>
+                    <li>На каждом листе — 10 наклеек. Режьте по фиолетовой рамке, уголки-метки не нужны: рамка сама является линией реза.</li>
+                    <li>QR-код у всех наклеек одинаковый — он ведёт на страницу реестра имущества. Записи в реестре добавляет руководство движения.</li>
+                </ol>
+            </div>
+
+            <div class="gen-toolbar">
+                <button type="button" class="btn btn--primary" id="printBtn">Печать</button>
+                <button type="button" class="btn" id="addBtn">+ Добавить позицию</button>
+                <button type="button" class="btn" id="presetBtn">Подставить Т-001–Т-003</button>
+                <button type="button" class="btn" id="clearBtn">Очистить</button>
+            </div>
+
+            <div id="entries"></div>
+            <p class="gen-count" id="countLine"></p>
+
+            <h2 class="gen-sub">Предпросмотр листов</h2>
+            <div class="print-preview">
+                <div id="previewRoot"></div>
+            </div>
+        </div>
+    </div>
+
+<footer class="site-footer">
+    <p class="site-footer__copyright">© МХ «КРЯК», 2022–2026</p>
+    <p class="site-footer__legal">Материалы принадлежат участникам молодёжного общественного движения «Межрегиональный картографический Я-кластер» как авторам, на основании п. 4.5 Устава движения. Использование материалов, размещённых на этом сайте, возможно только при обязательном указании автора и ссылки на источник.</p>
+</footer>
+
+<div id="printRoot"></div>
+
+<script>
+(function () {
+    const nav = document.querySelector('.site-nav');
+    const toggle = nav && nav.querySelector('.site-nav__toggle');
+    if (!nav || !toggle) return;
+
+    const setOpen = (open) => {
+        nav.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
+    };
+
+    toggle.addEventListener('click', () => setOpen(!nav.classList.contains('is-open')));
+    nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+    window.matchMedia('(min-width: 721px)').addEventListener('change', (event) => {
+        if (event.matches) setOpen(false);
+    });
+})();
+</script>
+
+<script>
+(function () {
+    const QR_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAB7AAAAewAQAAAABrUPL+AAALPUlEQVR4nO3cwY7aShBAUfM0///LvAVZOOpU0yQjRcq5Z4GQMYar3pbq8bxE//3tP/B3lC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS76mDx7Hj3hun/Acrqzvr+2n63P+5L+hp122pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0Z58lfpnnsl3Wuez/pPc2H73/r0+sn/wQ97bIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbMmbefKXdTZ7neU+2Sj+HK7v71k//fS/rdDTLltStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlhzNk3/q9zaHn8yifxf0tMuWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiXfPE9+nxV/Lu/3k+Qnz/ku6GmXLSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLjubJzye6T/aKT09bp82njeUnT9tDT7tsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVvyZp582ih+8q39NPh0z8n7P/lvL+hply0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlSx6/t9/7Fw+6ruvn2e/rdmW95+Rp6xO+C3raZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZknGefJoPX53vDJ+eNk2h7+fST/7PBD3tsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsydf0wX4qe5ru3s+Br/fs59XPp9nv95xsQUdPu2xJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pWzLuJ//ppuu6fjWhvb9+ffit/XdP/sO0+XyFnnbZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrZknCf/dFb8ZCv47z1nnRiftqOvT5ugp122pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC35YD/5y7oJfNoNfv90eubJlvK9ac58Dz3tsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsydenX5gmyaf313J9+u65+3enX7zfuUJPu2xJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW/LBPPl+enx//97JHPh+On369Ql62mVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZLHfu76ZHp82lh+LdfXZ+5/d//M9cnn0NMuW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWjPvJ133g6/s/N82Wn8yQP5Z7zqfW0dMuW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWvNlP/uOm67rmLeXTLvH9PdOv3O2nyqd7TorQ0y5bUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypYczZP/uPXgnv2G8P3E+Pl28fVp63PaT/4LZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkjfz5Ce7wdc793vFT2bOpyvr+5P/tkJPu2xJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW/I1fXAyHz7tAN/vIV+/u98lfrJ7/GSf+R162mVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZJxnvxlP+M9XdlPnu/3ik/fOvmt8xl19LTLlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlj2nieprNnibD91vK979yYj8lPm1En6CnXbakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULTmaJ1+v7KfKpynxk6nyaW58PzG+/7cr9LTLlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlXyc3TfPh0wby/VT5NJd+8un+X51vO0dPu2xJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pWzLuJ//4Qdd1vZsDP5kkv5Z7ruX6/pnTnXfoaZctKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvG/eTnu76ft9eT50xX7jPh+1/f7y0/uQc97bIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbMk4T/5yMrO9vt8/YdpSvt9qfvLMc+hply0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS97Mk7+cTHSv10+2iD+H94/l+sne8ufBPS/oaZctKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUuO5snPrXPg6/X1/pMt6NMO8/XTE+hply0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS755nvxuv9X80znwx/B+nUXfT6e/oKddtqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQteUzT159uDl+vX7dP97Pl05NX02+dzJDfoaddtqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtebOf/GRz+P3O5+31sTxhnS1fp8GnveXrPesz1/cT9LTLlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIl437yfxt62mVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZKyJWVLypaULSlbUrakbEnZkrIlZUvKlpQtKVtStqRsSdmSsiVlS8qWlC0pW1K2pGxJ2ZL/ASCzBH4RNhwIAAAAAElFTkSuQmCC";
+    const KEY = "kryak-stickers-v1";
+    const PER_SHEET = 10;
+
+    const PRESET = [
+        { inv: "Т-001", name: "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»", loc: "" },
+        { inv: "Т-002", name: "Сканер «Epson Perfection 39V II» планшетный А4", loc: "" },
+        { inv: "Т-003", name: "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S (SDJQR03RR)", loc: "" }
+    ];
+
+    const entriesEl = document.getElementById("entries");
+    const previewEl = document.getElementById("previewRoot");
+    const printEl = document.getElementById("printRoot");
+    const countEl = document.getElementById("countLine");
+    const addBtn = document.getElementById("addBtn");
+    const presetBtn = document.getElementById("presetBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const printBtn = document.getElementById("printBtn");
+
+    function load() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(KEY));
+            return Array.isArray(raw) ? raw : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function save() {
+        try {
+            localStorage.setItem(KEY, JSON.stringify(entries));
+        } catch (e) {}
+    }
+
+    function esc(s) {
+        return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    let entries = load();
+
+    function stickerHTML(e) {
+        const inv = (e.inv || "").trim();
+        const name = (e.name || "").trim();
+        const loc = (e.loc || "").trim();
+        const invHtml = inv ? "<b>" + esc(inv) + "</b>" : '<span class="fill"></span>';
+        const nameHtml = name ? esc(name) : '<span class="fill" style="min-width:40mm"></span>';
+        const locHtml = loc ? "<b>" + esc(loc) + "</b>" : '<span class="fill" style="min-width:34mm"></span>';
+        return '<div class="sticker">'
+            + '<img class="s-qr" alt="QR-код: реестр имущества" src="' + QR_SRC + '">'
+            + '<div class="s-body">'
+            + '<div class="s-brand"><b>МХ «КРЯК»</b> · инвентарная наклейка</div>'
+            + '<div class="s-inv">Инв. № ' + invHtml + '</div>'
+            + '<div class="s-name">' + nameHtml + '</div>'
+            + '<div class="s-loc">Где находится: ' + locHtml + '</div>'
+            + '</div>'
+            + '<div class="s-foot"><span>Сканируйте код — откроется реестр имущества</span><b>www.yacluster-kryak.ru</b></div>'
+            + '</div>';
+    }
+
+    function renderEditor() {
+        entriesEl.innerHTML = "";
+        entries.forEach((e, i) => {
+            const row = document.createElement("div");
+            row.className = "entry-row";
+            row.innerHTML = '<input class="i-inv" data-i="' + i + '" data-f="inv" placeholder="Т-004" value="' + esc(e.inv || "") + '" aria-label="Инвентарный номер">'
+                + '<input data-i="' + i + '" data-f="name" placeholder="Наименование" value="' + esc(e.name || "") + '" aria-label="Наименование">'
+                + '<input data-i="' + i + '" data-f="loc" placeholder="Где находится (необязательно)" value="' + esc(e.loc || "") + '" aria-label="Где находится">'
+                + '<button type="button" class="entry-del" data-del="' + i + '" title="Удалить позицию" aria-label="Удалить позицию">✕</button>';
+            entriesEl.appendChild(row);
+        });
+    }
+
+    function renderPreview() {
+        const sheets = [];
+        for (let i = 0; i < entries.length; i += PER_SHEET) {
+            sheets.push(entries.slice(i, i + PER_SHEET));
+        }
+        const html = sheets.map((sheet) =>
+            '<div class="print-sheet">' + sheet.map(stickerHTML).join("") + "</div>"
+        ).join("");
+        previewEl.innerHTML = html;
+        printEl.innerHTML = html;
+        if (entries.length === 0) {
+            countEl.textContent = "Позиций пока нет — добавьте или подставьте пример. Пустая позиция считается наклейкой под ручное заполнение.";
+        } else {
+            const sheetsCount = Math.ceil(entries.length / PER_SHEET);
+            const tail = entries.length % PER_SHEET;
+            countEl.textContent = "Позиций: " + entries.length
+                + " · наклеек: " + entries.length
+                + " · листов A4: " + sheetsCount
+                + (tail ? " (на последнем листе — " + tail + ", остальные места пустые)" : " (лист заполнен)");
+        }
+    }
+
+    function renderAll() {
+        renderEditor();
+        renderPreview();
+        save();
+    }
+
+    entriesEl.addEventListener("input", (event) => {
+        const t = event.target;
+        if (!t.matches("input")) return;
+        const i = Number(t.getAttribute("data-i"));
+        const f = t.getAttribute("data-f");
+        if (entries[i] && f) {
+            entries[i][f] = t.value;
+            renderPreview();
+            save();
+        }
+    });
+
+    entriesEl.addEventListener("click", (event) => {
+        const del = event.target.closest("[data-del]");
+        if (del) {
+            entries.splice(Number(del.getAttribute("data-del")), 1);
+            renderAll();
+        }
+    });
+
+    addBtn.addEventListener("click", () => {
+        entries.push({ inv: "", name: "", loc: "" });
+        renderAll();
+        const inputs = entriesEl.querySelectorAll("input");
+        if (inputs.length) inputs[inputs.length - 3].focus();
+    });
+
+    presetBtn.addEventListener("click", () => {
+        entries = PRESET.map((p) => ({ inv: p.inv, name: p.name, loc: p.loc }));
+        renderAll();
+    });
+
+    clearBtn.addEventListener("click", () => {
+        entries = [];
+        renderAll();
+    });
+
+    printBtn.addEventListener("click", () => window.print());
+
+    document.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            window.print();
+        }
+    });
+
+    if (entries.length === 0) {
+        entries.push({ inv: "", name: "", loc: "" });
+    }
+    renderAll();
+})();
+</script>
+
+<script src="/assets/js/newyear.js" defer></script>
+</body>
+</html>
