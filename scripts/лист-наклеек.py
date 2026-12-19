@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Генератор листа A4 с заполненными инвентарными наклейками Т-001–Т-003.
+"""Генератор листа A4 со всеми заполненными инвентарными наклейками.
 
-Пустые позиции на лист не выводятся: наклейки печатаются только для позиций
-из словаря DATA ниже (номер, производитель, наименование, подпись поля,
-серийный №/артикул). Раскладка — сетка 2 колонки, размер наклейки 96×27 мм
-(позиции идут слева направо, сверху вниз).
+Позиции берутся из списка DATA ниже: каждая запись — одна наклейка.
+Для многотиражных позиций создаётся отдельная запись на каждый экземпляр
+со своим инвентарным кодом; code=None → пунктирная линия под ручное
+заполнение. Сетка 2 колонки, размер наклейки 96×27 мм.
 
 Запуск:  python3 scripts/лист-наклеек.py
 Зависимости: pip install --break-system-packages pillow fonttools brotli zxing-cpp
-Выход:  documents/qr-коды/наклейки-а4-Т001-Т003.pdf
+Выход:  documents/qr-коды/наклейки-а4-Т001-Т014.pdf
 """
 import os
 import tempfile
@@ -18,30 +18,30 @@ from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т003.pdf")
+OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т014.pdf")
 
-# ── данные заполненных позиций ────────────────────────────────────────────
-# (производитель, наименование, подпись поля, серийный № / артикул)
-DATA = {
-    "Т-001": (
-        "Kyocera",
-        "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»",
-        "Серийный №",
-        "VCY8142968",
-    ),
-    "Т-002": (
-        "Epson",
-        "Сканер «Epson Perfection 39V II» планшетный А4",
-        "Серийный №",
-        "XC24012998",
-    ),
-    "Т-003": (
-        "Roborock",
-        "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S (roborock.vacuum.m1s)",
-        "Серийный №",
-        "2202900299069",
-    ),
-}
+# ── данные наклеек: одна запись = один экземпляр ─────────────────────────
+# (инв. №, производитель или None, наименование, подпись поля, код или None)
+DATA = [
+    ("Т-001", "Kyocera", "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»", "Серийный №", "VCY8142968"),
+    ("Т-002", "Epson", "Сканер «Epson Perfection 39V II» планшетный А4", "Серийный №", "XC24012998"),
+    ("Т-003", "Roborock", "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S (roborock.vacuum.m1s)", "Серийный №", "2202900299069"),
+    ("Т-004", None, "TM1638 LED&KEY", "Инв. код", "TM1638-0001"),
+    ("Т-005", None, "WT9932P4-TINY-1V2 (ESP32-P4)", "Инв. код", "WT9932P4-TN-1V2-0001"),
+    ("Т-006", None, "ESP32P4-M3", "Инв. код", "JS-ESP32P4-M3-0001"),
+    ("Т-007", "Espressif", "ESP32-WROOM-32D", "Инв. код", "ESP32-WM-32D-0001"),
+    ("Т-007", "Espressif", "ESP32-WROOM-32D", "Инв. код", None),
+    ("Т-008", None, "ESP32 ESP32S 30P Expansion board", "Инв. код", "ESP32 Exp. board 0001"),
+    ("Т-009", None, "ESP32-P4-WiFi6 (ESP32-P4 + ESP32-C6-MINI-1)", "Инв. код", "ESP32-P4-WF-0001"),
+    ("Т-010", None, "ESP32-S3-N16R8", "Инв. код", "ESP32-S3-0001"),
+    ("Т-010", None, "ESP32-S3-N16R8", "Инв. код", "ESP32-S3-0002"),
+    ("Т-011", "Espressif", "ESP32-WROOM-32", "Инв. код", "ESP32-WM-32-0001"),
+    ("Т-012", None, "ST7789P3 284x76 px", "Инв. код", "ST7789-0001"),
+    ("Т-012", None, "ST7789P3 284x76 px", "Инв. код", "ST7789-0002"),
+    ("Т-013", None, "ST7789V 1.14\" (RGB) 135x240 IPS", "Инв. код", "ST7789-0003"),
+    ("Т-013", None, "ST7789V 1.14\" (RGB) 135x240 IPS", "Инв. код", "ST7789-0004"),
+    ("Т-014", None, "RTC DS3231", "Инв. код", None),
+]
 QR_URL = "https://www.yacluster-kryak.ru/реестр-имущества"
 
 # ── шрифты: конвертация woff2 → ttf во временный каталог ─────────────────
@@ -196,17 +196,15 @@ def sticker(inv, mfr=None, name=None, serial=None, serial_label="Серийны�
         ssz = _fit(serial, 700, 44, (X1 - dw - 20) - sl - 16)
         _text(sl + 12, 286, serial, 700, ssz, INK)
     else:
-        _text(X0, 282, serial_label, 400, 26, MUTED)
-        _d.line([(X0 + 250, 288), (X1 - dw - 20, 288)], fill=DOT, width=2)
+        sl0 = _text(X0, 282, serial_label, 400, 26, MUTED)
+        _d.line([(sl0 + 24, 288), (X1 - dw - 20, 288)], fill=DOT, width=2)
     return img
 
 
 def main():
-    items = sorted(DATA)
     stickers = []
-    for inv in items:
-        mfr, name, slabel, ser = DATA[inv]
-        stickers.append(sticker(inv, mfr, name, ser, slabel))
+    for inv, mfr, name, slabel, code in DATA:
+        stickers.append(sticker(inv, mfr, name, code, slabel))
 
     sheet = Image.new("RGB", (2480, 3508), "white")  # A4 300 dpi
     xs = [60, 1260]
@@ -214,7 +212,7 @@ def main():
     for k, st in enumerate(stickers):
         sheet.paste(st, (xs[k % 2], y0 + (k // 2) * step))
     sheet.save(OUT_PDF, resolution=300)
-    print(f"лист сохранён: {OUT_PDF} ({len(stickers)} наклеек: {', '.join(items)})")
+    print(f"лист сохранён: {OUT_PDF} ({len(stickers)} наклеек)")
 
     # контроль: QR читается в масштабе печати
     from zxingcpp import read_barcodes
