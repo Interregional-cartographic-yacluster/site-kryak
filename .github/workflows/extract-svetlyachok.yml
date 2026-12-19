@@ -1,0 +1,86 @@
+name: Извлечь материалы «Светлячка»
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'text (извлечь текст номеров) или pages (страницы-картинки)'
+        required: true
+        default: 'text'
+      assets:
+        description: 'Файлы релиза через запятую'
+        required: true
+        default: 'archive-053.pdf,archive-061.pdf'
+      pages:
+        description: 'Для mode=pages: страницы, напр. 4-7,12 (по каждому файлу)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+
+      - name: Установить poppler-utils
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Скачать журналы из релиза и извлечь
+        run: |
+          mkdir -p /tmp/svet
+          IFS=',' read -ra ARR <<< "${{ github.event.inputs.assets }}"
+          for a in "${ARR[@]}"; do
+            a=$(echo "$a" | xargs)
+            [ -z "$a" ] && continue
+            gh release download archive-files-v1 --repo "$GITHUB_REPOSITORY" --pattern "$a" --dir /tmp/svet --clobber
+          done
+          ls -la /tmp/svet
+          mkdir -p documents/svetlyachok-extract
+          if [ "${{ github.event.inputs.mode }}" = "text" ]; then
+            for f in /tmp/svet/*.pdf; do
+              base=$(basename "$f" .pdf)
+              pdftotext -layout "$f" "documents/svetlyachok-extract/${base}.txt"
+              echo "Текст: ${base} — $(wc -c < documents/svetlyachok-extract/${base}.txt) байт"
+            done
+          else
+            PAGES="${{ github.event.inputs.pages }}"
+            for f in /tmp/svet/*.pdf; do
+              base=$(basename "$f" .pdf)
+              python3 - "$PAGES" <<'PY' > /tmp/pagelist
+import sys
+out = []
+for part in sys.argv[1].split(','):
+    part = part.strip()
+    if '-' in part:
+        a, b = part.split('-')
+        out.extend(str(p) for p in range(int(a), int(b) + 1))
+    elif part:
+        out.append(part)
+print('\n'.join(out))
+PY
+              while read -r p; do
+                [ -z "$p" ] && continue
+                pdftoppm -png -r 130 -f "$p" -l "$p" "$f" "documents/svetlyachok-extract/${base}-str${p}"
+              done < /tmp/pagelist
+            done
+          fi
+          ls -la documents/svetlyachok-extract/
+
+      - name: Закоммитить извлечённое
+        run: |
+          git config user.name "kryak-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add documents/svetlyachok-extract
+          if git diff --cached --quiet; then
+            echo "Нечего коммитить"
+          else
+            git commit -m "Светлячок: извлечь (${{ github.event.inputs.mode }})"
+            git push
+          fi
