@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'text (извлечь текст номеров) или pages (страницы-картинки)'
+        description: 'text | ocr | pages'
         required: true
         default: 'text'
       assets:
@@ -43,11 +43,27 @@ jobs:
           done
           ls -la /tmp/svet
           mkdir -p documents/svetlyachok-extract
-          if [ "${{ github.event.inputs.mode }}" = "text" ]; then
+          MODE="${{ github.event.inputs.mode }}"
+          if [ "$MODE" = "text" ]; then
             for f in /tmp/svet/*.pdf; do
               base=$(basename "$f" .pdf)
               pdftotext -layout "$f" "documents/svetlyachok-extract/${base}.txt"
               echo "Текст: ${base} — $(wc -c < documents/svetlyachok-extract/${base}.txt) байт"
+            done
+          elif [ "$MODE" = "ocr" ]; then
+            sudo apt-get install -y tesseract-ocr tesseract-ocr-rus
+            for f in /tmp/svet/*.pdf; do
+              base=$(basename "$f" .pdf)
+              mkdir -p "/tmp/ocr-$base"
+              pdftoppm -png -gray -r 150 "$f" "/tmp/ocr-$base/p"
+              OUT="documents/svetlyachok-extract/${base}-ocr.txt"
+              > "$OUT"
+              for img in $(ls "/tmp/ocr-$base"/p-*.png | sort -V); do
+                num=$(basename "$img" .png | sed 's/^p-0*//')
+                echo "=== СТРАНИЦА $num ===" >> "$OUT"
+                tesseract "$img" stdout -l rus --psm 3 2>/dev/null >> "$OUT" || true
+              done
+              echo "OCR: ${base} — $(wc -c < "$OUT") байт"
             done
           else
             PAGES="${{ github.event.inputs.pages }}"
