@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Генератор листа A4 с 20 разными инвентарными наклейками Т-001…Т-020 (2×10, 96×27 мм).
+"""Генератор листа A4 с заполненными инвентарными наклейками Т-001–Т-003.
 
-Данные заполненных позиций — в словаре DATA ниже (номер, производитель,
-наименование, подпись поля, серийный №/артикул). Остальные позиции выходят
-пустыми, с пунктирными линиями под ручное заполнение.
+Пустые позиции на лист не выводятся: наклейки печатаются только для позиций
+из словаря DATA ниже (номер, производитель, наименование, подпись поля,
+серийный №/артикул). Раскладка — сетка 2 колонки, размер наклейки 96×27 мм
+(позиции идут слева направо, сверху вниз).
 
 Запуск:  python3 scripts/лист-наклеек.py
 Зависимости: pip install --break-system-packages pillow fonttools brotli zxing-cpp
-Выход:  documents/qr-коды/наклейки-а4-Т001-Т020-разные-20шт.pdf
+Выход:  documents/qr-коды/наклейки-а4-Т001-Т003.pdf
 """
 import os
 import tempfile
@@ -17,9 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_PDF = os.path.join(
-    ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т020-разные-20шт.pdf"
-)
+OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т003.pdf")
 
 # ── данные заполненных позиций ────────────────────────────────────────────
 # (производитель, наименование, подпись поля, серийный № / артикул)
@@ -43,7 +42,6 @@ DATA = {
         "2202900299069",
     ),
 }
-TOTAL = 20  # всего позиций на листе
 QR_URL = "https://www.yacluster-kryak.ru/реестр-имущества"
 
 # ── шрифты: конвертация woff2 → ttf во временный каталог ─────────────────
@@ -204,25 +202,19 @@ def sticker(inv, mfr=None, name=None, serial=None, serial_label="Серийны�
 
 
 def main():
+    items = sorted(DATA)
     stickers = []
-    for i in range(1, TOTAL + 1):
-        inv = f"Т-{i:03d}"
-        if inv in DATA:
-            mfr, name, slabel, ser = DATA[inv]
-            stickers.append(sticker(inv, mfr, name, ser, slabel))
-        else:
-            stickers.append(sticker(inv))
+    for inv in items:
+        mfr, name, slabel, ser = DATA[inv]
+        stickers.append(sticker(inv, mfr, name, ser, slabel))
 
     sheet = Image.new("RGB", (2480, 3508), "white")  # A4 300 dpi
     xs = [60, 1260]
     y0, step = 100, 332
-    k = 0
-    for row in range(10):
-        for col in range(2):
-            sheet.paste(stickers[k], (xs[col], y0 + row * step))
-            k += 1
+    for k, st in enumerate(stickers):
+        sheet.paste(st, (xs[k % 2], y0 + (k // 2) * step))
     sheet.save(OUT_PDF, resolution=300)
-    print(f"лист сохранён: {OUT_PDF} ({TOTAL} наклеек, {len(DATA)} заполнено)")
+    print(f"лист сохранён: {OUT_PDF} ({len(stickers)} наклеек: {', '.join(items)})")
 
     # контроль: QR читается в масштабе печати
     from zxingcpp import read_barcodes
