@@ -9,7 +9,7 @@
 
 Запуск:  python3 scripts/лист-наклеек.py
 Зависимости: pip install --break-system-packages pillow fonttools brotli zxing-cpp
-Выход:  documents/qr-коды/наклейки-а4-Т001-Т014.pdf
+Выход:  documents/qr-коды/наклейки-а4-Т001-Т015.pdf
 """
 import os
 import tempfile
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т014.pdf")
+OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "наклейки-а4-Т001-Т015.pdf")
 
 # ── данные наклеек: одна запись = один экземпляр ─────────────────────────
 # (инв. №, производитель или None, наименование, подпись поля, код или None)
@@ -41,6 +41,7 @@ DATA = [
     ("Т-013", None, "ST7789V 1.14\" (RGB) 135x240 IPS", "Инв. код", "ST7789-0003"),
     ("Т-013", None, "ST7789V 1.14\" (RGB) 135x240 IPS", "Инв. код", "ST7789-0004"),
     ("Т-014", None, "RTC DS3231", "Инв. код", None),
+    ("Т-015", "Xiaomi", "Робот-пылесос Xiaomi Mijia Robot Vacuum-Mop 2 (C102CN)", "Серийный №", "48889/BFACWF3ZD01748"),
 ]
 QR_URL = "https://www.yacluster-kryak.ru/реестр-имущества"
 
