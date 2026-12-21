@@ -41,7 +41,7 @@ DATA = [
     ("Т-013", None, "ST7789V 1.14\" (RGB) 135x240 IPS", "Инв. код", "ST7789-0003"),
     ("Т-013", None, "ST7789V 1.14\" (RGB) 135x240 IPS", "Инв. код", "ST7789-0004"),
     ("Т-014", None, "RTC DS3231", "Инв. код", None),
-    ("Т-015", "Xiaomi", "Робот-пылесос Xiaomi Mijia Robot Vacuum-Mop 2 (C102CN)", "Серийный №", "48889/BFACWF3ZD01748"),
+    ("Т-015", "Dreame", "Робот-пылесос Xiaomi Mijia Robot Vacuum-Mop 2 (C102CN)", "Серийный №", "48889/BFACWF3ZD01748"),
 ]
 QR_URL = "https://www.yacluster-kryak.ru/реестр-имущества"
 
