@@ -25,7 +25,7 @@ OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "наклейки-а4-�
 DATA = [
     ("Т-001", "Kyocera", "Лазерный монохромный принтер «Kyocera ECOSYS P2040dn KX»", "Серийный №", "VCY8142968"),
     ("Т-002", "Epson", "Сканер «Epson Perfection 39V II» планшетный А4", "Серийный №", "XC24012998"),
-    ("Т-003", "Roborock", "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S (roborock.vacuum.m1s)", "Серийный №", "2202900299069"),
+    ("Т-003", "Roborock", "Робот-пылесос Xiaomi Mi Vacuum Cleaner 1S (SDJQR03RR)", "Серийный №", "2202900299069"),
     ("Т-004", None, "TM1638 LED&KEY", "Инв. код", "TM1638-0001"),
     ("Т-005", None, "WT9932P4-TINY-1V2 (ESP32-P4)", "Инв. код", "WT9932P4-TN-1V2-0001"),
     ("Т-006", None, "ESP32P4-M3", "Инв. код", "JS-ESP32P4-M3-0001"),
