@@ -116,9 +116,10 @@ BODY = r"""
                     <a href="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" target="_blank" rel="noopener noreferrer">Открыть карту</a>
                 </div>
                 <div class="source-card">
-                    <h3>ЕГРОКН</h3>
-                    <p>Регистрационные номера Единого государственного реестра объектов культурного наследия — открытые данные Минкультуры России</p>
-                    <a href="https://ru-monuments.toolforge.org/" target="_blank" rel="noopener noreferrer">Карточки объектов ЕГРОКН</a>
+                    <h3>АИС «ЕГРОКН» (Минкультуры России)</h3>
+                    <p>Официальный портал реестра; публичные сведения также предоставляются порталом открытых данных Минкультуры России (REST API — по персональному ключу)</p>
+                    <a href="https://okn.mkrf.ru/" target="_blank" rel="noopener noreferrer">Портал АИС «ЕГРОКН»</a>
+                    <a href="https://opendata.mkrf.ru/" target="_blank" rel="noopener noreferrer">Открытые данные (API)</a>
                 </div>
                 <div class="source-card">
                     <h3>Энциклопедии и музеи</h3>
@@ -127,7 +128,7 @@ BODY = r"""
                 </div>
             </div>
             <div class="disclaimer">
-                <strong>Правовая информация.</strong> Объекты обозначены без защитных и охранных зон, что следует учитывать согласно <a href="https://www.consultant.ru/document/cons_doc_LAW_37318/12bab00129e1f67054f2ff8c4a9222f95908593d/" target="_blank" rel="noopener noreferrer">статье 34 федерального закона № 73-ФЗ</a>. Каталог носит информационный характер и не заменяет официальные перечни и ЕГРОКН.
+                <strong>Правовая информация.</strong> Объекты обозначены без защитных и охранных зон, что следует учитывать согласно <a href="https://www.consultant.ru/document/cons_doc_LAW_37318/12bab00129e1f67054f2ff8c4a9222f95908593d/" target="_blank" rel="noopener noreferrer">статье 34 федерального закона № 73-ФЗ</a>. Каталог носит информационный характер и не заменяет официальные перечни и АИС «ЕГРОКН» (okn.mkrf.ru).
             </div>
         </section>
     </div>
