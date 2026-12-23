@@ -126,6 +126,31 @@
             border: none;
             display: block;
         }
+
+        /* Обрезка встроенной страницы v2: показываем только область карты */
+        .map-crop {
+            height: 660px;
+        }
+
+        .map-crop .crop-frame {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            border-radius: 15px;
+            background: #f2f0fa;
+        }
+
+        .map-crop iframe {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 1920px;
+            height: 2600px;
+            margin-left: -960px;
+            border: none;
+            display: block;
+        }
         
         /* Info Section */
         .info-section {
@@ -545,13 +570,19 @@
                         <strong>Рекомендация:</strong> в связи с большим количеством объектов, рекомендуется воспользоваться функцией «Открыть в Яндекс Картах» для более эффективной работы
                     </div>
                 </div>
-                <div class="map-wrapper">
-                    <!-- Вставленный iframe от Яндекс.Конструктора -->
-                    <div style="position:relative;overflow:hidden; width:100%; height:100%;">
-                        <a href="https://yandex.ru/maps?utm_medium=mapframe&utm_source=maps" style="color:#eee;font-size:12px;position:absolute;top:0px;left:0;z-index:1;"></a>
-                        <a href="https://yandex.ru/maps/?ll=37.617698%2C55.755864&z=10" style="color:#eee;font-size:12px;position:absolute;top:14px;left:0;z-index:1;"></a>
-                        <iframe title="Интерактивная карта" src="https://yandex.ru/map-widget/v1/?um=constructor%3Afd1b637b3924cda97de2090e4ca05708feb430b1046a36e853448792d3dd00eb&amp;source=constructor" width="100%" height="100%" frameborder="0" allowfullscreen="true" loading="eager"></iframe>
+                <div class="map-wrapper map-crop">
+                    <!-- Встроенная страница «Интерактивная карта ОКН Курской области v2.0»; окно обрезает всё вокруг карты -->
+                    <div class="crop-frame">
+                        <iframe id="okn-v2" title="Интерактивная карта ОКН Курской области v2.0" src="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" width="1920" height="2600" frameborder="0" loading="eager"></iframe>
                     </div>
+                    <script>
+                        (function () {
+                            var f = document.getElementById('okn-v2');
+                            function align() { try { f.contentWindow.scrollTo(0, 430); } catch (e) {} }
+                            f.addEventListener('load', align);
+                            align();
+                        })();
+                    </script>
                 </div>
             </div>
         </section>
