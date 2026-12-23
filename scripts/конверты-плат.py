@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Генератор конвертов A5 для хранения плат и модулей «КосмоКРЯК».
+"""Генератор развёрток конвертов для плат и модулей «КосмоКРЯК».
 
-Один конверт = одна запись DATA компонентных позиций (Т-004…Т-014) из
-scripts/лист-наклеек.py. Конверт печатается на A4 (альбомная ориентация):
-две карточки A5 (148,5×210 мм, 300 dpi) на листе, линия реза — по середине
-листа. На карточке: знак «КосмоКРЯК», надпись «МХ «КРЯК»», наименование,
-инвентарный №/код и QR-код на карточку предмета в реестре имущества.
+Горизонтальный конверт (карман 200×138 мм): развёртка печатается на листе
+А4 альбомной ориентации, одна развёртка на лист, 300 dpi. Сплошные линии —
+рез, пунктирные — сгиб. На лицевой стороне: знак «КосмоКРЯК», надпись
+«МХ «КРЯК»», наименование платы, инв. №, инвентарный код и QR-код
+на карточку предмета в реестре. Данные — из DATA компонентных позиций
+(Т-004…Т-014) в scripts/лист-наклеек.py.
 
 Запуск:  python3 scripts/конверты-плат.py
 Зависимости: pip install --break-system-packages pillow fonttools brotli qrcode zxing-cpp
-Выход:  documents/qr-коды/конверты-плат-А5.pdf
+Выход:  documents/qr-коды/конверты-плат-развёртки.pdf
 """
 import importlib.util
+import math
 import os
 
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "конверты-плат-А5.pdf")
+OUT_PDF = os.path.join(ROOT, "documents", "qr-коды", "конверты-плат-развёртки.pdf")
 
 # ── переиспользуем DATA и типографику генератора наклеек ──────────────────
 _spec = importlib.util.spec_from_file_location(
@@ -30,17 +32,33 @@ _spec.loader.exec_module(sh)
 COMPONENTS = [d for d in sh.DATA if "Т-004" <= d[0] <= "Т-014"]
 BASE_URL = sh.QR_URL
 
-LOGO = Image.open(os.path.join(ROOT, "assets", "images", "космокряк-знак.png")).convert("RGBA")
-
-# ── геометрия: карточка A5 148,5×210 мм при 300 dpi ────────────────────────
-DPI = 300
-MM = DPI / 25.4
-W, H = round(148.5 * MM), round(210 * MM)          # 1754 × 2480 px
-QR_SIZE = 430
-LOGO_W = 620
+COSMO = Image.open(os.path.join(ROOT, "assets", "images", "космокряк-знак.png")).convert("RGBA")
 
 INK, MUTED, PURPLE = sh.INK, sh.MUTED, sh.PURPLE
-LINE, BORDER = sh.LINE, sh.BORDER
+LINE, BORDER, DOT = sh.LINE, sh.BORDER, sh.DOT
+
+# ── геометрия: лист A4 297×210 мм альбомная, 300 dpi ───────────────────────
+DPI = 300
+MM = DPI / 25.4
+SW, SH = 3508, 2480
+
+FW, FH = round(200 * MM), round(138 * MM)   # карман (лицевая панель) 200×138
+SF = round(15 * MM)                          # боковые створки 15 мм
+TF = round(30 * MM)                          # верхний клапан 30 мм
+BF = round(30 * MM)                          # нижний клапан 30 мм
+CUT = round(25 * MM)                         # скос углов верхнего клапана
+
+UW, UH = FW + 2 * SF, TF + FH + BF
+MX, MY = (SW - UW) // 2, (SH - UH) // 2
+FX0, FX1 = MX, MX + FW                       # края лицевой панели
+Y0 = MY                                      # верх клапана
+Y1 = Y0 + TF                                 # сгиб клапан/лицо
+Y2 = Y1 + FH                                 # сгиб лицо/нижний клапан
+Y3 = Y2 + BF                                 # низ нижнего клапана
+
+QR_SIZE = 500
+LOGO_SIZE = 380
+STAMP = 270
 
 
 def _qr(url):
@@ -53,77 +71,111 @@ def _qr(url):
     return img.resize((QR_SIZE, QR_SIZE), Image.NEAREST)
 
 
-def envelope(inv, mfr, name, code):
-    img = Image.new("RGB", (W, H), "white")
+def _dashed(d, p1, p2, dash=24, gap=18, width=4, fill=DOT):
+    x1, y1 = p1
+    x2, y2 = p2
+    dist = math.hypot(x2 - x1, y2 - y1)
+    n = max(1, int(dist // (dash + gap)))
+    for i in range(n + 1):
+        a = i * (dash + gap)
+        b = min(a + dash, dist)
+        if a >= dist:
+            break
+        ax = x1 + (x2 - x1) * a / dist
+        ay = y1 + (y2 - y1) * a / dist
+        bx = x1 + (x2 - x1) * b / dist
+        by = y1 + (y2 - y1) * b / dist
+        d.line([(ax, ay), (bx, by)], fill=fill, width=width)
+
+
+def _center(y, s, weight, size, color):
+    sh._text((FX0 + FW / 2) - sh._width(s, weight, size) / 2, y, s, weight, size, color)
+
+
+def unfold(inv, mfr, name, code):
+    """Развёртка одной карточки: лист A4 альбомная, 300 dpi."""
+    img = Image.new("RGB", (SW, SH), "white")
     d = ImageDraw.Draw(img)
-    sh._d = d  # хелперы листа-наклеек рисуют в активный ImageDraw
-    d.rounded_rectangle([10, 10, W - 10, H - 10], radius=60, outline=BORDER, width=6)
+    sh._d = d
 
-    # знак «КосмоКРЯК»
-    lw = LOGO_W
-    lh = round(lw * LOGO.height / LOGO.width)
-    logo = LOGO.resize((lw, lh), Image.LANCZOS)
-    img.paste(logo, ((W - lw) // 2, 95), logo)
+    # ── контур реза: клапан → створки → низ ────────────────────────────────
+    outline = [
+        (FX0, Y1), (FX0 + CUT, Y0), (FX1 - CUT, Y0), (FX1, Y1),
+        (FX1 + SF, Y1 + SF), (FX1 + SF, Y2 - SF), (FX1, Y2),
+        (FX1, Y3), (FX0, Y3), (FX0, Y2),
+        (FX0 - SF, Y2 - SF), (FX0 - SF, Y1 + SF), (FX0, Y1),
+    ]
+    d.line(outline, fill=INK, width=5, joint="curve")
 
-    # надпись «МХ «КРЯК»»
-    org = "МХ «КРЯК»"
-    y = 95 + lh + 78
-    sh._text((W - sh._width(org, 700, 96)) / 2, y, org, 700, 96, PURPLE)
-    d.line([(230, y + 46), (W - 230, y + 46)], fill=LINE, width=3)
+    # ── линии сгиба (пунктир) ──────────────────────────────────────────────
+    _dashed(d, (FX0, Y1), (FX1, Y1))
+    _dashed(d, (FX0, Y2), (FX1, Y2))
+    _dashed(d, (FX0, Y1), (FX0, Y2))
+    _dashed(d, (FX1, Y1), (FX1, Y2))
 
-    # наименование
-    label = "Наименование"
-    y += 108
-    sh._text((W - sh._width(label, 400, 44)) / 2, y, label, 400, 44, MUTED)
-    y += 66
-    size = 64
-    lines = sh._wrap(name, size, W - 380)
-    while len(lines) > 4 and size > 40:
+    # ── верхний клапан: знак-штамп и легенда ───────────────────────────────
+    stamp = COSMO.resize((STAMP, round(STAMP * COSMO.height / COSMO.width)), Image.LANCZOS)
+    img.paste(stamp, (FX0 + 56, Y0 + (TF - stamp.height) // 2), stamp)
+    leg = "линия реза — сплошная · линия сгиба — пунктир"
+    ls = sh._fit(leg, 400, 34, FW - STAMP - 220)
+    sh._text(FX0 + 56 + STAMP + 60, Y1 - 60, leg, 400, ls, MUTED)
+
+    # ── лицевая сторона ─────────────────────────────────────────────────────
+    logo = COSMO.resize((LOGO_SIZE, round(LOGO_SIZE * COSMO.height / COSMO.width)), Image.LANCZOS)
+    lx, ly = FX0 + 90, Y1 + 80
+    img.paste(logo, (lx, ly), logo)
+    sh._text(lx + LOGO_SIZE + 70, ly + LOGO_SIZE * 0.62, "МХ «КРЯК»", 700, 96, PURPLE)
+    d.line([(FX0 + 90, Y1 + 80 + LOGO_SIZE + 46), (FX1 - 90, Y1 + 80 + LOGO_SIZE + 46)], fill=LINE, width=3)
+
+    # левая колонка: наименование, инв. №, код
+    xL = FX0 + 90
+    colW = 1360
+    y = Y1 + 80 + LOGO_SIZE + 130
+    sh._text(xL, y, "Наименование", 400, 42, MUTED)
+    y += 64
+    size = 60
+    lines = sh._wrap(name, size, colW)
+    while len(lines) > 3 and size > 42:
         size -= 4
-        lines = sh._wrap(name, size, W - 380)
+        lines = sh._wrap(name, size, colW)
     for ln in lines:
-        sh._text((W - sh._width(ln, 700, size)) / 2, y, ln, 700, size, INK)
-        y += size + 18
-
-    # инвентарный № и код
-    y = max(y + 70, 1350)
-    label = "Инв. №"
-    sh._text((W - sh._width(label, 400, 44)) / 2, y, label, 400, 44, MUTED)
-    y += 118
-    sh._text((W - sh._width(inv, 700, 130)) / 2, y, inv, 700, 130, INK)
-    y += 96
-    label = "Инвентарный код"
-    sh._text((W - sh._width(label, 400, 44)) / 2, y, label, 400, 44, MUTED)
-    y += 78
+        sh._text(xL, y, ln, 700, size, INK)
+        y += size + 16
+    y += 44
+    sh._text(xL, y, "Инв. №", 400, 42, MUTED)
+    y += 108
+    sh._text(xL, y, inv, 700, 118, INK)
+    y += 92
+    sh._text(xL, y, "Инвентарный код", 400, 42, MUTED)
+    y += 72
     if code:
-        csz = sh._fit(code, 700, 62, W - 320)
-        sh._text((W - sh._width(code, 700, csz)) / 2, y, code, 700, csz, INK)
+        csz = sh._fit(code, 700, 58, colW)
+        sh._text(xL, y, code, 700, csz, INK)
     else:
-        d.line([(400, y), (W - 400, y)], fill=sh.DOT, width=3)
+        d.line([(xL, y + 6), (xL + colW, y + 6)], fill=DOT, width=3)
 
-    # QR-код на карточку предмета в реестре
-    y = max(y + 46, 1780)
-    img.paste(_qr(f"{BASE_URL}#{inv.lower()}"), ((W - QR_SIZE) // 2, y))
-    y += QR_SIZE + 34
-    cap = "Реестр имущества · www.yacluster-kryak.ru"
-    sh._text((W - sh._width(cap, 400, 40)) / 2, y, cap, 400, 40, MUTED)
+    # правая колонка: QR-код на карточку реестра
+    qr = _qr(f"{BASE_URL}#{inv.lower()}")
+    qx = FX1 - 90 - QR_SIZE
+    img.paste(qr, (qx, Y1 + 640))
+    qy = Y1 + 640 + QR_SIZE + 60
+    _center = None
+    cap1 = "Реестр имущества"
+    cap2 = "www.yacluster-kryak.ru"
+    zx = qx + QR_SIZE // 2
+    sh._text(zx - sh._width(cap1, 400, 40) / 2, qy, cap1, 400, 40, MUTED)
+    sh._text(zx - sh._width(cap2, 700, 40) / 2, qy + 58, cap2, 700, 40, PURPLE)
+
+    # подпись развёртки в нижнем клапане
+    sh._text(FX0 + 90, Y3 - 40, f"Конверт плат «КосмоКРЯК» · {inv}", 400, 36, MUTED)
     return img
 
 
 def main():
-    cards = [envelope(row[0], row[1], row[2], row[4]) for row in COMPONENTS]
-
-    sheets = []
-    for i in range(0, len(cards), 2):
-        sheet = Image.new("RGB", (3508, 2480), "white")  # A4 300 dpi, альбомная
-        sheet.paste(cards[i], (0, 0))
-        if i + 1 < len(cards):
-            sheet.paste(cards[i + 1], (1754, 0))
-        sheets.append(sheet)
+    sheets = [unfold(row[0], row[1], row[2], row[4]) for row in COMPONENTS]
     sheets[0].save(OUT_PDF, resolution=DPI, save_all=True, append_images=sheets[1:])
-    print(f"лист сохранён: {OUT_PDF} ({len(cards)} конвертов на {len(sheets)} листах A4)")
+    print(f"лист сохранён: {OUT_PDF} ({len(sheets)} развёрток)")
 
-    # контроль: каждый QR читается и ведёт на свою карточку реестра
     from collections import Counter
 
     from zxingcpp import read_barcodes
@@ -138,9 +190,8 @@ def main():
         raise SystemExit(1)
     print(f"QR OK: {sum(got.values())} кодов, все ведут на карточки Т-004…Т-014")
 
-    # превью первой карточки (ASCII-путь, для просмотра)
-    prev = os.path.join("/tmp", "envelope-preview.png")
-    cards[0].resize((W // 2, H // 2), Image.LANCZOS).save(prev)
+    prev = os.path.join("/tmp", "envelope-unfold.png")
+    sheets[0].resize((SW // 2, SH // 2), Image.LANCZOS).save(prev)
     print("превью:", prev)
 
 

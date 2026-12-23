@@ -169,33 +169,35 @@ def page20():
 def page21():
     img, d = _slide()
     _title(d, "Конверты плат «КосмоКРЯК»")
-    sh._text(40, 148, "Формат хранения плат и модулей: конверт А5, две карточки на листе А4.", 400, 28, WHITE)
+    sh._text(40, 148, "Формат хранения плат и модулей: конверт А5 (карман 200×138 мм), развёртка на листе А4.", 400, 28, WHITE)
 
     cspec = importlib.util.spec_from_file_location(
         "конверты", os.path.join(ROOT, "scripts", "конверты-плат.py")
     )
     cv = importlib.util.module_from_spec(cspec)
     cspec.loader.exec_module(cv)
-    env = cv.envelope("Т-004", None, "Модуль индикатора TM1638 LED&KEY (8 цифр + кнопки)", "TM1638-0001")
-    env = env.resize((round(520 * env.width / env.height), 520), Image.LANCZOS)
-    img.paste(env, (70, 200))
+    env = cv.unfold("Т-004", None, "Модуль индикатора TM1638 LED&KEY (8 цифр + кнопки)", "TM1638-0001")
+    env = env.resize((round(430 * env.width / env.height), 430), Image.LANCZOS)
+    card = Image.new("RGBA", (env.width + 24, env.height + 24), WHITE + (255,))
+    card.alpha_composite(env.convert("RGBA"), (12, 12))
+    img.paste(card, (40, 210))
 
     lines = [
-        "Состав конверта:",
-        "— знак «КосмоКРЯК» и надпись «МХ «КРЯК»»;",
-        "— наименование платы (модуля, дисплея);",
+        "Развёртка конверта (лист А4):",
+        "— знак «КосмоКРЯК» на клапане;",
+        "— «МХ «КРЯК»», наименование платы;",
         "— инвентарный № и инвентарный код;",
-        "— QR-код на карточку предмета в реестре.",
+        "— QR-код на карточку реестра.",
         "",
-        "Конверт вкладывается в короб с платой; номер",
-        "на конверте совпадает с инвентарной наклейкой",
-        "на самой плате.",
+        "Карман 200×138 мм: плату в зип-пакете",
+        "вкладываем внутрь; номер конверта",
+        "совпадает с наклейкой на плате.",
     ]
     y = 230
     for ln in lines:
-        w = 700 if ln == "Состав конверта:" else 400
-        sh._text(660, y, ln, w, 30, WHITE)
-        y += 52
+        w = 700 if ln.startswith("Развёртка") else 400
+        sh._text(700, y, ln, w, 28, WHITE)
+        y += 46
     _footer(d)
     return img
 
