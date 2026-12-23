@@ -60,6 +60,11 @@ BODY = r"""
             </div>
         </header>
 
+        <!-- Development note -->
+        <section class="dev-note fade-in">
+            <strong>Страница в разработке.</strong> Каталог пополняется: сейчас в нём 27 знаковых объектов Курской области. Полный перечень объектов культурного наследия — на <a href="/урбанхаб/окн-курск">интерактивной карте ОКН</a>.
+        </section>
+
         <!-- Toolbar -->
         <section class="toolbar fade-in">
             <div class="search-box">
@@ -284,6 +289,8 @@ BODY = r"""
 CSS = r"""
         /* === Электронный каталог ОКН === */
         .header p.header-sub { font-size: 1.05rem; max-width: 840px; margin: 0 auto; }
+        .dev-note { background: #fff4db; border-left: 4px solid #e0a427; border-radius: 12px; padding: 16px 20px; margin: 0 0 30px; }
+        .dev-note a { color: #8a6412; font-weight: 700; }
         .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
         .stat-chip { background: rgba(255, 255, 255, 0.92); border-radius: 50px; padding: 10px 22px; font-weight: 700; color: var(--primary-dark); font-size: 0.95rem; }
         .stat-chip--federal { color: #c62b52; }
