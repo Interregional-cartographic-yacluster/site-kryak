@@ -1,0 +1,403 @@
+# -*- coding: utf-8 -*-
+"""Сборка страницы «Электронный каталог ОКН Курской области» (v2).
+Берёт ПОЛНЫЙ стилевой блок исходной страницы (урбанхаб/окн-курск.html),
+добавляет каталог-стили и тело каталога — дизайн сайта не нарушается."""
+import io, re, sys
+
+SRC = 'урбанхаб/окн-курск.html'
+OUT = 'урбанхаб/каталог-окн.html'
+
+src = io.open(SRC, encoding='utf-8').read()
+
+# --- 1. Полный <style> исходника ---
+m = re.search(r'<style>\n(.*?)\n</style>', src, re.S)
+if not m:
+    sys.exit('base style not found')
+base_css = m.group(1)
+
+# --- 2. Навигация (пункт «Каталог ОКН» уже добавлен в исходник) ---
+m = re.search(r'(<nav class="site-nav".*?</nav>)', src, re.S)
+if not m:
+    sys.exit('nav not found')
+nav = m.group(1)
+if '/урбанхаб/каталог-окн' not in nav:
+    anchor = '<li><a href="/урбанхаб/окн-курск">Карта ОКН Курской области</a></li>'
+    if anchor not in nav:
+        sys.exit('anchor li not found')
+    nav = nav.replace(anchor, anchor + '\n                    <li><a href="/урбанхаб/каталог-окн">Каталог ОКН Курской области</a></li>')
+
+# --- 3. Подвал ---
+m = re.search(r'(<footer class="site-footer">.*?</footer>)', src, re.S)
+if not m:
+    sys.exit('footer not found')
+footer = m.group(1)
+
+# --- 4. Скрипты ---
+m = re.search(r'(    <script>\n        // Анимация появления элементов.*?</script>)', src, re.S)
+if not m:
+    sys.exit('fade script not found')
+script_fade = m.group(1)
+m = re.search(r'(<script>\n\(function \(\) \{\n    const nav = document\.querySelector\(\'\.site-nav\'\).*?</script>)', src, re.S)
+if not m:
+    sys.exit('nav script not found')
+script_nav = m.group(1)
+
+# --- 5. Тело каталога ---
+BODY = r"""
+    <div class="container">
+        <!-- Header -->
+        <header class="header fade-in">
+            <h1>Электронный каталог ОКН Курской области</h1>
+            <p class="header-sub">Храмы, усадьбы, гражданская архитектура и памятные места — по перечням Управления по государственной охране объектов культурного наследия и открытым данным ЕГРОКН</p>
+            <div class="stats">
+                <span class="stat-chip" id="stat-total"></span>
+                <span class="stat-chip stat-chip--federal" id="stat-federal"></span>
+                <span class="stat-chip stat-chip--regional" id="stat-regional"></span>
+                <span class="stat-chip stat-chip--local" id="stat-local"></span>
+            </div>
+            <div class="header-actions">
+                <a class="law-link" href="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" target="_blank" rel="noopener noreferrer">Интерактивная карта ОКН (3018 объектов) →</a>
+            </div>
+        </header>
+
+        <!-- Toolbar -->
+        <section class="toolbar fade-in">
+            <div class="search-box">
+                <input type="text" id="search" placeholder="Поиск: название, адрес, год…" autocomplete="off">
+            </div>
+            <div class="toolbar-row">
+                <div class="status-chips" id="status-chips">
+                    <button class="chip active" data-status="all">Все</button>
+                    <button class="chip" data-status="federal">Федеральные</button>
+                    <button class="chip" data-status="regional">Региональные</button>
+                    <button class="chip" data-status="local">Местные</button>
+                </div>
+                <div class="toolbar-selects">
+                    <select id="type-filter" aria-label="Тип объекта">
+                        <option value="all">Все типы</option>
+                        <option value="temple">Храмы и монастыри</option>
+                        <option value="estate">Усадьбы и парки</option>
+                        <option value="civil">Гражданская архитектура</option>
+                        <option value="culture">Культура и память</option>
+                    </select>
+                    <select id="sort" aria-label="Сортировка">
+                        <option value="name">По названию</option>
+                        <option value="year">От древних</option>
+                        <option value="year-desc">От новых</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <p class="results-info" id="results-info"></p>
+
+        <!-- Cards -->
+        <section class="cards" id="cards"></section>
+
+        <!-- Sources -->
+        <section class="sources fade-in">
+            <div class="section-title">
+                <h2>Источники данных</h2>
+            </div>
+            <div class="sources-grid">
+                <div class="source-card">
+                    <h3>Перечни ОКН Управления</h3>
+                    <p>Объекты по перечням Управления по государственной охране объектов культурного наследия Курской области</p>
+                    <a href="https://kursk.ru/residents/kultura-i-turizm/kulturnoe-nasledie/" target="_blank" rel="noopener noreferrer">Перечни объектов культурного наследия</a>
+                </div>
+                <div class="source-card">
+                    <h3>Карта ОКН v2.0</h3>
+                    <p>Интерактивная карта — 3018 объектов со слоями по категориям</p>
+                    <a href="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" target="_blank" rel="noopener noreferrer">Открыть карту</a>
+                </div>
+                <div class="source-card">
+                    <h3>ЕГРОКН</h3>
+                    <p>Регистрационные номера Единого государственного реестра объектов культурного наследия — открытые данные Минкультуры России</p>
+                    <a href="https://ru-monuments.toolforge.org/" target="_blank" rel="noopener noreferrer">Карточки объектов ЕГРОКН</a>
+                </div>
+                <div class="source-card">
+                    <h3>Энциклопедии и музеи</h3>
+                    <p>Описания и история — Википедия, Викигид и Курский областной краеведческий музей</p>
+                    <a href="http://kokm.kursk-museum.ru/" target="_blank" rel="noopener noreferrer">Проект «Наедине со старым Курском»</a>
+                </div>
+            </div>
+            <div class="disclaimer">
+                <strong>Правовая информация.</strong> Объекты обозначены без защитных и охранных зон, что следует учитывать согласно <a href="https://www.consultant.ru/document/cons_doc_LAW_37318/12bab00129e1f67054f2ff8c4a9222f95908593d/" target="_blank" rel="noopener noreferrer">статье 34 федерального закона № 73-ФЗ</a>. Каталог носит информационный характер и не заменяет официальные перечни и ЕГРОКН.
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal-backdrop" id="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true">
+            <div class="modal-hero" id="modal-hero">
+                <span class="badge" id="modal-badge"></span>
+                <button class="modal-close" id="modal-close" aria-label="Закрыть">✕</button>
+            </div>
+            <div class="modal-body">
+                <h2 id="modal-title"></h2>
+                <p class="modal-sub" id="modal-sub"></p>
+                <div class="props">
+                    <div class="prop"><b>Статус</b><span id="prop-status"></span></div>
+                    <div class="prop"><b>Адрес</b><span id="prop-address"></span></div>
+                    <div class="prop"><b>Даты</b><span id="prop-years"></span></div>
+                    <div class="prop"><b>ЕГРОКН</b><span id="prop-egrkn"></span></div>
+                </div>
+                <p class="desc" id="modal-desc"></p>
+                <p class="fact" id="modal-fact"></p>
+                <div class="modal-links">
+                    <a id="modal-yandex" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах</a>
+                    <a id="modal-rsk" href="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" target="_blank" rel="noopener noreferrer">Найти на карте v2.0</a>
+                    <a id="modal-more" target="_blank" rel="noopener noreferrer">Подробнее об объекте</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    const DATA = [
+        {id:1, name:'Сергиево-Казанский собор', status:'federal', type:'temple', address:'ул. Горького, 27', place:'Курск', years:'1752–1778', year:1752, egrkn:'461410053730006', photo:'/assets/каталог-окн/sergievo-kazansky.webp', link:'https://ru.wikipedia.org/wiki/Сергиево-Казанский_собор', desc:'Шедевр елизаветинского барокко — двухэтажный одноглавый храм школы Растрелли с синими ребристыми куполами и золотыми звёздами. Строили его Исидор Мошнин и его жена Агафья — родители преподобного Серафима Саровского: здесь будущий святой принял крещение. С 1833 года, после переноса архиерейской кафедры из Белгорода, — кафедральный собор Курска.', fact:'14 июня 1787 года храм посещала императрица Екатерина II, следовавшая через Курск из Крыма.'},
+        {id:2, name:'Ансамбль Знаменского монастыря', status:'federal', type:'temple', address:'ул. Луначарского, 4', place:'Курск', years:'XIX век (ансамбль)', year:1800, egrkn:'461420062640006', photo:'/assets/каталог-окн/znamensky-monastyr.webp', link:'https://ru.wikipedia.org/wiki/Знаменский-Богородицкий_монастырь', desc:'Мужской монастырь основан в 1613 году — один из старейших в Курской области. Отсюда ежегодно с 1618 года совершается крестный ход с иконой «Знамение» в Коренную пустынь. Знаменский собор вместе с колокольней, Архиерейским домом и башней ограды образует ядро исторической Курской крепости.', fact:'В 2026 году утверждены предметы охраны башни ограды — единственной сохранившейся башни каменной ограды, возведённой по указу царя Алексея Михайловича.'},
+        {id:3, name:'Архиерейский дом Знаменского монастыря', status:'federal', type:'civil', address:'ул. Луначарского, 6', place:'Курск', years:'1816–1826', year:1816, egrkn:'', photo:'', link:'https://kurskcity.ru/news/citynews/178312', desc:'Каменный дом архиерея в ансамбле Знаменского монастыря. Включён в утверждённую объединённую зону охраны памятников исторического центра Курска (2021) в числе объектов федерального значения.', fact:'Входит в ядро Курской крепости вместе с собором, башней ограды и Братским корпусом.'},
+        {id:4, name:'Воскресенская церковь Знаменского монастыря', status:'regional', type:'temple', address:'ул. Луначарского, 4а', place:'Курск', years:'XVIII век', year:1750, egrkn:'', photo:'', link:'https://kurskcity.ru/news/citynews/178312', desc:'Барочная церковь в ансамбле Знаменского монастыря, объект культурного наследия регионального значения. Входит в утверждённую объединённую зону охраны памятников исторического центра Курска (2021).', fact:'Входит в ядро Курской крепости вместе с собором, Архиерейским домом и башней ограды.'},
+        {id:5, name:'Братский корпус Знаменского монастыря', status:'regional', type:'civil', address:'ул. Луначарского, 8, лит. Б2', place:'Курск', years:'XIX век', year:1850, egrkn:'', photo:'', link:'https://asninfo.ru/news/122828', desc:'Корпус келий XIX века в составе ансамбля Знаменского монастыря. В 2026 году утверждён предмет охраны: в прежнем виде будут восстановлены арочные окна, карнизы и историческая планировка здания.', fact:'Реставрация корпуса — часть программы возрождения исторического центра Курска.'},
+        {id:6, name:'Здание окружного суда', status:'regional', type:'civil', address:'ул. Луначарского, 8, лит. В7', place:'Курск', years:'вторая половина XIX века', year:1860, egrkn:'', photo:'', link:'https://asninfo.ru/news/122828', desc:'Здание второй половины XIX века в квартале Знаменского монастыря. Предмет охраны (2026) фиксирует симметричный фасад, декоративные элементы и подлинные детали интерьеров — металлические ограждения, пилястры и историческую плитку.', fact:'Предмет охраны утверждён одновременно с Братским корпусом и башней ограды монастыря.'},
+        {id:7, name:'Здание Дворянского собрания (Дом офицеров)', status:'federal', type:'civil', address:'ул. Сонина, 4', place:'Курск', years:'1877', year:1877, egrkn:'', photo:'', link:'https://brandrussia.online/fn_1795901.html', desc:'Построено для курского дворянства; на аттике главного фасада — выложенные из точёного кирпича цифры «1877». После революции — Дом Красной Армии, позднее Дом офицеров; в 1963 году здесь открылся музей Курской битвы. Сгорело в 1943-м, восстановлено к началу 1960-х; сегодня — Свиридовский центр искусств Курской филармонии.', fact:'Фигурные пилястры, арочные перемычки с замковыми камнями, гербовые ниши и балкон с кирпичными столбиками закреплены предметом охраны.'},
+        {id:8, name:'Здание Горсовета', status:'regional', type:'civil', address:'ул. Ленина, 1', place:'Курск', years:'1957', year:1957, egrkn:'461410051540005', photo:'', link:'https://kursk.ru/upload/iblock/d59/24n4ux93rdulnb2az0p2nqgh6u34mw70/Akt-Kursk_-ul.-Lenina_-1_24.12.2024_.pdf', desc:'Административное здание на Красной площади по повторно применяемому проекту; оформление фасада и зала заседаний выполнил скульптор В. А. Дмитриев. Вместе с гостиницей «Центральная» образует единый архитектурный ансамбль начала улицы Ленина.', fact:'Градоформирующая доминанта центра города — участвует в панорамах Красной площади и улицы Ленина.'},
+        {id:9, name:'Дом Советов', status:'regional', type:'civil', address:'Красная площадь, 1', place:'Курск', years:'1939–1948', year:1939, egrkn:'', photo:'/assets/каталог-окн/dom-sovetov.webp', link:'https://www.shukach.com/ru/node/73489', desc:'Строился с 1939 года по проекту курского архитектора Алексея Шуклина, завершён к 30-летию Октября. Классицистическая колоннада и парадный зал с лепниной; здесь торжественно принимали маршала Рокоссовского, космонавта Титова и композитора Свиридова. Сегодня — администрация Курской области.', fact:'Проект оказался удачным настолько, что по нему в 1956 году построили Дом Советов в Красноярске; в 1947 году авторы получили республиканскую премию.'},
+        {id:10, name:'Здание Дворянского земельного и Крестьянского поземельного банков (Дом книги)', status:'regional', type:'civil', address:'ул. Ленина, 23', place:'Курск', years:'1913', year:1913, egrkn:'4600015000', photo:'/assets/каталог-окн/dom-knigi.webp', link:'https://ru.wikipedia.org/wiki/Улица_Ленина_(Курск)', desc:'Яркий образец романского стиля с майоликовыми вставками, лепниной и стрельчатыми окнами по проекту архитектора Фёдора Ливчака. В 1920-е здесь работал губком РКП(б), в 1941-м — штаб полка народного ополчения. После войны здание расширено пристройкой в том же стиле; ныне — Дом книги и отделение Банка России.', fact:'Два майоликовых герба Курской губернии с тремя куропатками украшают фасад; в 2026 году началась реставрация здания.'},
+        {id:11, name:'Здание гостиницы «Центральная»', status:'regional', type:'civil', address:'ул. Ленина, 2', place:'Курск', years:'1938', year:1938, egrkn:'', photo:'', link:'https://m.vk.ru/uooknkursk', desc:'Сталинский ампир на Красной площади; вместе со зданием Горсовета образует единый ансамбль начала улицы Ленина. Предмет охраны утверждён приказом Управления по охране ОКН № 3а от 18.01.2016.', fact:'Работы во внутреннем помещении бывшего ресторана «Центральный» велись под лицензией Минкультуры с сохранением исторического облика фасада.'},
+        {id:12, name:'Здание манежа (театра) — КТЦ им. Щепкина', status:'regional', type:'culture', address:'ул. Дзержинского', place:'Курск', years:'1820, 1886', year:1820, egrkn:'', photo:'', link:'https://kurskcity.ru/news/citynews/238344', desc:'Манеж 1820 года по проекту Карла Гофмана — автора усадьбы «Марьино» — предназначался для учения полковых лошадей. После пожара городского театра (1875) здание передали театральной дирекции; открылся театр имени М. С. Щепкина. Ныне — концертно-творческий центр.', fact:'В 2024–2025 годах шла реставрация фасада: под слоем штукатурки обнаружились дополнительные дефекты кирпичных стен.'},
+        {id:13, name:'Воскресенско-Ильинская церковь', status:'regional', type:'temple', address:'ул. Ленина, 11', place:'Курск', years:'1768', year:1768, egrkn:'461410383390005', photo:'', link:'https://ru.wikipedia.org/wiki/Воскресенско-Ильинская_церковь', desc:'Каменный храм Илии Пророка 1768 года на месте Божедомского монастыря; после слома собора Знаменского монастыря получил его престол и до 1833 года был главным храмом города. В этой церкви крестили Прохора Мошнина — будущего Серафима Саровского.', fact:'В 1904–1907 годах храм реставрировал архитектор строительного отделения Курского губернского правления Б. А. Альберти.'},
+        {id:14, name:'Храм Троицы Живоначальной (Нижний)', status:'federal', type:'temple', address:'ул. Гайдара, 30', place:'Курск', years:'1742', year:1742, egrkn:'461410054020006', photo:'', link:'https://ru.wikipedia.org/wiki/Храм_Троицы_Живоначальной_(Курск)', desc:'Двухэтажный каменный храм на месте Троицкого монастыря, основанного по грамоте Бориса Годунова (1597). Постановлением Совмина РСФСР 1960 года признан памятником архитектуры республиканского значения. Реставрация 2015–2018 годов вернула облик фасадов, фундамента и глав.', fact:'В советские годы, после ремонта 1989 года, в здании работал планетарий.'},
+        {id:15, name:'Никитская церковь (Успенско-Никитская)', status:'local', type:'temple', address:'ул. К. Маркса, 48', place:'Курск', years:'1846', year:1846, egrkn:'', photo:'', link:'https://ru.wikipedia.org/wiki/Храм_Успения_Божией_Матери_и_Великомученика_Никиты_(Курск)', desc:'Кладбищенский храм на Никитском кладбище, возведён в русско-византийском стиле по типовому проекту Константина Тона, с трёхъярусной шатровой колокольней. Статус памятника архитектуры местного значения присвоен решением облисполкома 16.02.1989.', fact:'Среди убранства — четырёхрядный иконостас и масляная роспись по трафарету начала XX века.'},
+        {id:16, name:'Никитское кладбище г. Курска', status:'regional', type:'culture', address:'ул. К. Маркса, 48', place:'Курск', years:'XVIII–XX вв.', year:1780, egrkn:'461610556930005', photo:'', link:'https://kursk.ru/upload/iblock/051/kyraqs0fyvx2ia22s7v3mrhkc14bluem/28.-Akt-GIKE-Kursk-Mogila-Nestora.pdf', desc:'Старейшее кладбище города, включённое в Единый реестр как объект культурного наследия регионального значения. На территории — могилы знаменитых курян и памятники надгробной архитектуры XVIII–XX веков.', fact:'Кладбищенская Никитская церковь была перенесена сюда в 1788 году из центра города и перезаложена заново.'},
+        {id:17, name:'Ахтырская церковь (Успенско-Ахтырская)', status:'regional', type:'temple', address:'Ахтырский пер., 7А', place:'Курск', years:'1736', year:1736, egrkn:'461410142920005', photo:'', link:'http://sobory.ru/article/?object=15051', desc:'Один из старейших храмов города, построен предположительно в 1736 году «за приказами», у Московских ворот; изначально был кладбищенским. В 2006–2009 годах воссоздан в первозданном виде: снесён советский второй этаж, главный четверик надстроен, восстановлены глава и шатёр колокольни.', fact:'Работы велись по федеральной программе «Культура России 2006–2011 гг.».'},
+        {id:18, name:'Палаты бояр Ромодановских (дом купца Хлопонина)', status:'federal', type:'civil', address:'ул. Пионеров, 6', place:'Курск', years:'середина XVII века', year:1650, egrkn:'461410054780006', photo:'/assets/каталог-окн/palaty-romodanovskih.webp', link:'https://ru.wikipedia.org/wiki/Дом_купца_Хлопонина', desc:'Самое древнее каменное гражданское здание Курска — образец каменного строительства середины XVII века на юге России. Долгое время считалось «палатами воевод Ромодановских», но историки доказали: дом принадлежал купцу Хлопонину. С 1993 года здесь — музей археологии.', fact:'В начале XX века курское дворянство выкупило палаты для музея в честь 300-летия Дома Романовых.'},
+        {id:19, name:'Дом казначея', status:'regional', type:'civil', address:'ул. Радищева, 16', place:'Курск', years:'конец XVIII века', year:1785, egrkn:'461410057840005', photo:'', link:'https://ru.wikipedia.org/wiki/Дом_казначея_(Курск)', desc:'Одно из первых каменных гражданских строений Курска, построенное по типовому проекту в рамках градостроительного плана 1782 года, утверждённого Екатериной II. Небольшой двухэтажный дом в стиле классицизма с рустом и пилястрами; здесь жил чиновник, ведавший городской казной.', fact:'Окна первого этажа меньше окон второго — стекло было дорогим, а первый этаж отводился хозяйству.'},
+        {id:20, name:'Здание железнодорожного вокзала', status:'regional', type:'civil', address:'привокзальная площадь', place:'Курск', years:'1949–1952', year:1949, egrkn:'', photo:'/assets/каталог-окн/vokzal.webp', link:'https://tourism.interfax.ru/ru/news/articles/101199/', desc:'Вокзал-памятник Курской битве ленинградского архитектора Игоря Явейна: фасад украшают 46 скульптур воинов различных родов войск и тружеников тыла, интерьеры — рельефная карта сражения и орден Отечественной войны I степени. Открыт 12 августа 1952 года.', fact:'В августе 2023 года здание пострадало от атаки БПЛА; восстановительные работы завершились в 2025 году.'},
+        {id:21, name:'Жилой дом с типографией (дом Переплетенко)', status:'regional', type:'civil', address:'ул. Горького, 26', place:'Курск', years:'вторая половина XIX века', year:1860, egrkn:'', photo:'', link:'http://kokm.kursk-museum.ru/%D0%B6%D0%B8%D0%BB%D0%BE%D0%B9-%D0%B4%D0%BE%D0%BC-%D0%B2%D1%82%D0%BE%D1%80%D0%B0%D1%8F-%D0%BF%D0%BE%D0%BB%D0%BE%D0%B2%D0%B8%D0%BD%D0%B0-%D1%85i%D1%85-%D0%B2-2/', desc:'Дом, где с 1896 года работал издатель и владелец книжного магазина Андрей Переплетенко — автор серии почтовых открыток с видами старого Курска; здесь же размещалась типолитография братьев Ваниных. Признан объектом культурного наследия регионального значения в 2013 году.', fact:'Благодаря открыткам Переплетенко сохранились виды улиц, площадей и садов Курска, исчезнувшие навсегда.'},
+        {id:22, name:'Усадьба Барятинских «Марьино»', status:'federal', type:'estate', address:'пос. Марьино, ул. Центральная, 1', place:'Рыльский район', years:'XIX–XX века', year:1811, egrkn:'461520002300006', photo:'/assets/каталог-окн/marino.webp', link:'https://ru.ruwiki.ru/wiki/Марьино_(усадьба_Барятинских)', desc:'Дворцово-парковый комплекс, основанный князем И. И. Барятинским в 1811–1820 годах по проекту К. И. Гофмана — одна из красивейших усадеб русской провинции. В ЕГРОКН включена распоряжением Правительства РФ (2015) с пообъектным составом из 16 памятников. На окраине имения сохранились палаты гетмана Мазепы.', fact:'Имение названо в честь двух жён князя — Марии Франциски Деттон и Марии Фёдоровны Келлер.'},
+        {id:23, name:'Рыльский Свято-Николаевский монастырь', status:'federal', type:'temple', address:'с. Пригородняя Слободка, ул. Мирная, 2', place:'Рыльский район', years:'1505 — первое упоминание', year:1505, egrkn:'461520236820006', photo:'', link:'https://ru.wikipedia.org/wiki/Николаевский_монастырь_(Рыльск)', desc:'Монастырь на холме над рекой Рыло напротив Рыльска; впервые упомянут в 1505 году — один из древнейших на Курской земле. Каменные храмы XVIII века строились на вклады рыльских купцов: Крестовоздвиженский (1733), Троицкий (1747) и Никольский (1757) — ныне соборный.', fact:'Обитель стоит на противоположном от города берегу реки Рыло, у села Пригородняя Слободка.'},
+        {id:24, name:'Успенский собор', status:'federal', type:'temple', address:'ул. Свердлова, 7', place:'Рыльск', years:'1797–1811', year:1797, egrkn:'461410128470006', photo:'/assets/каталог-окн/rylsk-uspensky.webp', link:'https://ru.wikipedia.org/wiki/Успенский_собор_(Рыльск)', desc:'Главный храм Рыльска, возведённый на средства купца первой гильдии Ивана Филимонова в стиле классицизма: четверик со скруглёнными углами, четырьмя портиками и четырёхъярусной колокольней высотой около 56 м. С 1840 года — кафедральный собор; под государственной охраной с 1960 года (постановление Совмина РСФСР № 1327).', fact:'К 1822 году по образцу собора в Рыльске построили Покровскую церковь, полностью повторившую его композицию.'},
+        {id:25, name:'Курская Коренная Рождества Пресвятой Богородицы пустынь', status:'regional', type:'temple', address:'местечко Свобода', place:'Золотухинский район', years:'1597', year:1597, egrkn:'461721311960005', photo:'/assets/каталог-окн/korennaya-pustyn.webp', link:'https://ru.wikipedia.org/wiki/Коренная_пустынь', desc:'Монастырь основан по указу царя Фёдора Иоанновича на месте явления Курской Коренной иконы «Знамение» — главной святыни Курского края. Собор Рождества Богородицы строился по проекту Константина Тона (1703), перестроен по проекту графа Клейнмихеля (1860), восстановлен в 2009 году. Патриарх Алексий II назвал обитель третьим духовным центром России.', fact:'Отсюда ежегодно с 1618 года начинается крестный ход с иконой «Знамение»; с 2001 года возрождена и Коренская ярмарка.'},
+        {id:26, name:'Храм Иоакима и Анны', status:'regional', type:'temple', address:'с. Долгое, 132', place:'Золотухинский район', years:'1852', year:1852, egrkn:'461610561200015', photo:'', link:'https://ru.wikipedia.org/wiki/Церковь_Иоакима_и_Анны_(Долгое)', desc:'Пятикупольный храм в русско-византийском стиле по образцовому проекту Константина Тона, построенный на средства мещанина И. А. Воронина, с трапезной и трёхъярусной шатровой колокольней. Разрушенные в 1930-е малые купола восстановлены к 2008 году.', fact:'К тысячелетию Крещения Руси (1988) храм был возвращён верующим и вновь освящён.'},
+        {id:27, name:'Усадьба «Моква» (парк и постройки Нелидовых)', status:'federal', type:'estate', address:'с. Моква', place:'Курский район', years:'конец XVIII — XX век', year:1790, egrkn:'', photo:'', link:'https://ru.wikipedia.org/wiki/1-я_Моква', desc:'Усадебный комплекс курского губернатора А. И. Нелидова: английский парк на базе древних дубрав вдоль Сейма, система прудов и главный дом в стиле «николаевской готики». Исторический статус — памятник истории и архитектуры республиканского значения; сегодня на территории санаторий, двухсотлетняя дубрава сохранилась.', fact:'Спасская церковь усадьбы была взорвана в 1969 году — на её месте построен профилакторий.'}
+    ];
+    const STATUS_LABEL = {federal:'федерального значения', regional:'регионального значения', local:'местного значения'};
+    const TYPE_LABEL = {temple:'Храмы и монастыри', estate:'Усадьбы и парки', civil:'Гражданская архитектура', culture:'Культура и память'};
+    const state = {q:'', status:'all', type:'all', sort:'name'};
+
+    function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    function visible() {
+        const q = state.q.trim().toLowerCase();
+        let list = DATA.filter(o => {
+            if (state.status !== 'all' && o.status !== state.status) return false;
+            if (state.type !== 'all' && o.type !== state.type) return false;
+            if (!q) return true;
+            return (o.name + ' ' + o.address + ' ' + o.place + ' ' + o.years).toLowerCase().includes(q);
+        });
+        if (state.sort === 'name') list.sort((a,b) => a.name.localeCompare(b.name, 'ru'));
+        if (state.sort === 'year') list.sort((a,b) => a.year - b.year);
+        if (state.sort === 'year-desc') list.sort((a,b) => b.year - a.year);
+        return list;
+    }
+
+    function cardHtml(o) {
+        const media = o.photo
+            ? '<img src="' + esc(o.photo) + '" alt="' + esc(o.name) + '" loading="lazy">'
+            : '<div class="letter">' + esc(o.name.charAt(0)) + '</div>';
+        return '<article class="card" data-id="' + o.id + '">' +
+            '<div class="card-media">' + media +
+            '<span class="badge ' + o.status + '">' + STATUS_LABEL[o.status] + '</span></div>' +
+            '<div class="card-body"><h3>' + esc(o.name) + '</h3>' +
+            '<p class="card-meta">' + esc(o.address) + ' · ' + esc(o.place) + '</p>' +
+            '<p class="card-meta"><span class="card-type">' + TYPE_LABEL[o.type] + '</span> · ' + esc(o.years) + '</p>' +
+            '</div></article>';
+    }
+
+    function render() {
+        const list = visible();
+        document.getElementById('cards').innerHTML = list.map(cardHtml).join('');
+        document.getElementById('results-info').textContent = 'Найдено объектов: ' + list.length + ' из ' + DATA.length;
+    }
+
+    function stats() {
+        const n = k => DATA.filter(o => o.status === k).length;
+        document.getElementById('stat-total').textContent = 'Объектов в каталоге: ' + DATA.length;
+        document.getElementById('stat-federal').textContent = 'Федеральных: ' + n('federal');
+        document.getElementById('stat-regional').textContent = 'Региональных: ' + n('regional');
+        document.getElementById('stat-local').textContent = 'Местных: ' + n('local');
+    }
+
+    document.getElementById('search').addEventListener('input', e => { state.q = e.target.value; render(); });
+    document.getElementById('status-chips').addEventListener('click', e => {
+        const b = e.target.closest('.chip'); if (!b) return;
+        document.querySelectorAll('#status-chips .chip').forEach(c => c.classList.remove('active'));
+        b.classList.add('active');
+        state.status = b.dataset.status; render();
+    });
+    document.getElementById('type-filter').addEventListener('change', e => { state.type = e.target.value; render(); });
+    document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
+
+    const backdrop = document.getElementById('modal-backdrop');
+    function openModal(id) {
+        const o = DATA.find(x => x.id === id); if (!o) return;
+        const hero = document.getElementById('modal-hero');
+        hero.style.backgroundImage = o.photo ? 'url("' + o.photo + '")' : 'linear-gradient(135deg, #a897e8, #8f7ed6)';
+        hero.classList.toggle('no-photo', !o.photo);
+        const badge = document.getElementById('modal-badge');
+        badge.className = 'badge ' + o.status;
+        badge.textContent = 'Объект культурного наследия ' + STATUS_LABEL[o.status];
+        document.getElementById('modal-title').textContent = o.name;
+        document.getElementById('modal-sub').textContent = o.place + ' · ' + TYPE_LABEL[o.type];
+        document.getElementById('prop-status').textContent = STATUS_LABEL[o.status];
+        document.getElementById('prop-address').textContent = o.address;
+        document.getElementById('prop-years').textContent = o.years;
+        document.getElementById('prop-egrkn').textContent = o.egrkn || '—';
+        document.getElementById('modal-desc').textContent = o.desc;
+        document.getElementById('modal-fact').textContent = 'Знаете ли вы? ' + o.fact;
+        document.getElementById('modal-yandex').href = 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.place + ', ' + o.address);
+        document.getElementById('modal-more').href = o.link;
+        backdrop.classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+    function closeModal() {
+        backdrop.classList.remove('open');
+        document.body.style.overflow = '';
+    }
+    document.getElementById('cards').addEventListener('click', e => {
+        const card = e.target.closest('.card'); if (!card) return;
+        openModal(Number(card.dataset.id));
+    });
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+    stats();
+    render();
+    </script>
+"""
+
+# --- Каталог-стили: ТОЛЬКО новое, без переопределения фирменных блоков ---
+CSS = r"""
+        /* === Электронный каталог ОКН === */
+        .header p.header-sub { font-size: 1.05rem; max-width: 840px; margin: 0 auto; }
+        .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+        .stat-chip { background: rgba(255, 255, 255, 0.92); border-radius: 50px; padding: 10px 22px; font-weight: 700; color: var(--primary-dark); font-size: 0.95rem; }
+        .stat-chip--federal { color: #c62b52; }
+        .stat-chip--regional { color: #0e9e94; }
+        .stat-chip--local { color: #b57e17; }
+        .header-actions { margin-top: 24px; }
+        .header-actions .law-link { margin-top: 0; background: #ffffff; color: var(--primary-dark); }
+        .header-actions .law-link:hover { transform: translateY(-3px); }
+
+        .toolbar { background: white; border-radius: 20px; padding: 20px 22px; box-shadow: var(--shadow-strong); display: flex; flex-direction: column; gap: 14px; }
+        .toolbar .search-box input { width: 100%; padding: 13px 22px; border: 2px solid #e8e3f5; border-radius: 50px; font: inherit; outline: none; transition: var(--transition); box-sizing: border-box; }
+        .toolbar .search-box input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(143, 126, 214, 0.15); }
+        .toolbar-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+        .status-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+        .chip { padding: 10px 18px; border-radius: 50px; border: 2px solid #e8e3f5; background: #fff; cursor: pointer; font-weight: 700; font-size: 0.9rem; color: #4b4659; transition: var(--transition); font-family: 'Montserrat', sans-serif; }
+        .chip:hover { border-color: var(--primary-light); color: var(--primary-dark); }
+        .chip.active { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; border-color: transparent; }
+        .toolbar-selects { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+        .toolbar select { padding: 11px 16px; border: 2px solid #e8e3f5; border-radius: 50px; font: inherit; background: #fff; color: #4b4659; cursor: pointer; outline: none; }
+        .toolbar select:focus { border-color: var(--primary); }
+        .results-info { text-align: center; color: rgba(255, 255, 255, 0.95); font-weight: 700; margin: 16px 0 20px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+        .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 25px; margin-bottom: 30px; }
+        .card { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); cursor: pointer; transition: var(--transition); display: flex; flex-direction: column; }
+        .card:hover { transform: translateY(-8px); box-shadow: var(--shadow-hover); }
+        .card-media { height: 190px; position: relative; overflow: hidden; background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%); }
+        .card-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s ease; }
+        .card:hover .card-media img { transform: scale(1.06); }
+        .card-media .letter { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 800; color: rgba(255, 255, 255, 0.85); font-family: 'Montserrat', sans-serif; }
+        .badge { position: absolute; top: 12px; left: 12px; background: rgba(255, 255, 255, 0.95); border-radius: 50px; padding: 6px 14px; font-size: 0.75rem; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12); z-index: 2; }
+        .badge.federal { color: #c62b52; }
+        .badge.regional { color: #0e9e94; }
+        .badge.local { color: #b57e17; }
+        .card-body { padding: 18px 20px 20px; flex: 1; }
+        .card-body h3 { margin: 0 0 8px; color: var(--primary-dark); font-size: 1.05rem; line-height: 1.35; }
+        .card-meta { margin: 0 0 6px; font-size: 0.85rem; color: #777; line-height: 1.5; }
+        .card-type { color: var(--primary-dark); font-weight: 700; }
+
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(30, 25, 50, 0.55); backdrop-filter: blur(4px); z-index: 2000; display: none; padding: 30px 16px; overflow-y: auto; }
+        .modal-backdrop.open { display: block; }
+        .modal { background: #fff; border-radius: 20px; max-width: 860px; width: 100%; margin: 0 auto; overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+        .modal-hero { height: 340px; position: relative; background-size: cover; background-position: center; background-color: #f2f0fa; }
+        .modal-hero.no-photo { background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%); }
+        .modal-hero .badge { font-size: 0.85rem; }
+        .modal-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); border: none; cursor: pointer; font-size: 18px; font-weight: 700; color: #4b4659; transition: var(--transition); }
+        .modal-close:hover { background: #fff; color: var(--secondary); }
+        .modal-body { padding: 28px 32px 32px; }
+        .modal-body h2 { color: var(--primary-dark); margin: 0 0 6px; font-size: 1.6rem; }
+        .modal-sub { color: #888; font-size: 0.95rem; margin: 0 0 18px; }
+        .props { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 18px 0; }
+        .prop { background: #f8f9fa; border-radius: 12px; padding: 12px 16px; }
+        .prop b { display: block; color: var(--primary-dark); font-size: 0.78rem; margin-bottom: 3px; }
+        .prop span { font-size: 0.95rem; }
+        .modal-body .desc { line-height: 1.7; margin: 12px 0; }
+        .modal-body .fact { background: #f1eefc; border-left: 4px solid var(--primary); border-radius: 12px; padding: 14px 18px; margin: 16px 0 4px; font-size: 0.95rem; }
+        .modal-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+        .modal-links a { display: inline-block; background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; padding: 12px 22px; border-radius: 50px; text-decoration: none; font-weight: 600; transition: var(--transition); box-shadow: var(--shadow); }
+        .modal-links a:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+
+        .sources { background: white; border-radius: 20px; padding: 30px; box-shadow: var(--shadow-strong); }
+        .sources-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 20px; }
+        .source-card { background: #f8f9fa; border-left: 4px solid var(--primary); border-radius: 12px; padding: 18px 20px; }
+        .source-card h3 { color: var(--primary-dark); margin: 0 0 8px; font-size: 1.05rem; }
+        .source-card p { font-size: 0.9rem; color: #555; margin: 0 0 12px; }
+        .source-card a { color: var(--primary-dark); font-weight: 700; text-decoration: none; border-bottom: 2px solid rgba(143, 126, 214, 0.35); }
+        .source-card a:hover { border-bottom-color: var(--primary-dark); }
+        .disclaimer { margin-top: 22px; padding: 16px 18px; background: #fff4db; border-left: 4px solid #e0a427; border-radius: 12px; font-size: 0.95rem; }
+        .disclaimer a { color: #8a6412; font-weight: 700; }
+
+        @media (max-width: 768px) {
+            .toolbar-row { flex-direction: column; align-items: stretch; }
+            .toolbar-selects { margin-left: 0; }
+            .toolbar select { flex: 1; }
+            .modal-hero { height: 220px; }
+            .modal-body { padding: 20px 18px 24px; }
+            .stats { gap: 8px; }
+            .stat-chip { padding: 8px 16px; font-size: 0.85rem; }
+        }
+"""
+
+TEMPLATE = """<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>МХ «КРЯК» — Электронный каталог ОКН Курской области</title>
+    <style>
+%%BASE_CSS%%
+
+%%CATALOG_CSS%%
+    </style>
+<link rel="stylesheet" href="/assets/css/navigation-nowrap.css">
+<link rel="stylesheet" href="/assets/css/local-fonts.css">
+<link rel="stylesheet" href="/assets/css/newyear.css">
+</head>
+<body>
+%%NAV%%
+%%BODY%%
+%%FOOTER%%
+%%SCRIPT_FADE%%
+%%SCRIPT_NAV%%
+<script src="/assets/js/newyear.js" defer></script>
+</body>
+</html>
+"""
+
+html = (TEMPLATE
+        .replace('%%BASE_CSS%%', base_css.rstrip())
+        .replace('%%CATALOG_CSS%%', CSS.strip())
+        .replace('%%NAV%%', nav)
+        .replace('%%FOOTER%%', footer)
+        .replace('%%SCRIPT_FADE%%', script_fade)
+        .replace('%%SCRIPT_NAV%%', script_nav)
+        .replace('%%BODY%%', BODY.strip()))
+
+io.open(OUT, 'w', encoding='utf-8').write(html)
+print('written', OUT, len(html), 'bytes')
+print('objects in data:', html.count("{id:"))
