@@ -2,10 +2,12 @@
 # -*- coding: utf-8 -*-
 """Генератор развёрток конвертов для плат и модулей «КосмоКРЯК».
 
-Горизонтальный конверт (карман 100×64 мм): развёртка печатается на листе
-А4 альбомной ориентации, одна развёртка на лист, 300 dpi. Сплошные линии —
-рез, пунктирные — сгиб. Боковые створки 7,5 мм; верхний клапан 14 мм
-(без логотипа); нижний клапан 7,5 мм — по высоте равен боковым створкам.
+Горизонтальный конверт (карман 100×64 мм), развёртка 115×85,5 мм.
+На лист А4 альбомной ориентации помещается максимум 5 развёрток:
+верхний ряд — 2 в обычной ориентации, нижний — 3, повёрнутые на 90°.
+15 развёрток Т-004…Т-014 → 3 листа. Сплошные линии — рез, пунктирные —
+сгиб. Боковые створки 7,5 мм; верхний клапан 14 мм (без логотипа);
+нижний клапан 7,5 мм — по высоте равен боковым створкам.
 На лицевой стороне: знак «КосмоКРЯК», надпись «МХ «КРЯК»», наименование
 платы, инв. №, инвентарный код и QR-код на карточку предмета в реестре.
 Данные — из DATA компонентных позиций (Т-004…Т-014) в scripts/лист-наклеек.py.
@@ -38,10 +40,10 @@ COSMO = Image.open(os.path.join(ROOT, "assets", "images", "космокряк-з
 INK, MUTED, PURPLE = sh.INK, sh.MUTED, sh.PURPLE
 LINE, BORDER, DOT = sh.LINE, sh.BORDER, sh.DOT
 
-# ── геометрия: лист A4 297×210 мм альбомная, 300 dpi ───────────────────────
+# ── геометрия ──────────────────────────────────────────────────────────────
 DPI = 300
 MM = DPI / 25.4
-SW, SH = 3508, 2480
+SW, SH = 3508, 2480   # лист A4 297×210 мм альбомная, 300 dpi
 
 FW, FH = round(100 * MM), round(64 * MM)   # карман (лицевая панель) 100×64
 SF = round(7.5 * MM)                        # боковые створки 7,5 мм
@@ -49,18 +51,13 @@ TF = round(14 * MM)                         # верхний клапан 14 м�
 BF = SF                                     # нижний клапан = боковым створкам (7,5 мм)
 CUT = round(12.5 * MM)                      # скос углов верхнего клапана
 
-UW, UH = FW + 2 * SF, TF + FH + BF
-MX, MY = (SW - UW) // 2, (SH - UH) // 2
-FX0, FX1 = MX, MX + FW                       # края лицевой панели
-Y0 = MY                                      # верх клапана
-Y1 = Y0 + TF                                 # сгиб клапан/лицо
-Y2 = Y1 + FH                                 # сгиб лицо/нижний клапан
-Y3 = Y2 + BF                                 # низ нижнего клапана
+UW, UH = FW + 2 * SF, TF + FH + BF          # развёртка 115×85,5 мм (1359×1010 px)
 
 QR_SIZE = 250                                # ≈21 мм — читается с 15–20 см
 LOGO_SIZE = 190
 
-DASH, GAP, DW = 12, 9, 3                     # штрих пунктира
+DASH, GAP_D, DW = 12, 9, 3                   # штрих пунктира
+GAP = round(6 * MM)                          # межразвёрточный пропуск при резке
 
 
 def _qr(url):
@@ -73,7 +70,7 @@ def _qr(url):
     return img.resize((QR_SIZE, QR_SIZE), Image.NEAREST)
 
 
-def _dashed(d, p1, p2, dash=DASH, gap=GAP, width=DW, fill=DOT):
+def _dashed(d, p1, p2, dash=DASH, gap=GAP_D, width=DW, fill=DOT):
     x1, y1 = p1
     x2, y2 = p2
     dist = math.hypot(x2 - x1, y2 - y1)
@@ -91,10 +88,13 @@ def _dashed(d, p1, p2, dash=DASH, gap=GAP, width=DW, fill=DOT):
 
 
 def unfold(inv, mfr, name, code):
-    """Развёртка одной карточки: лист A4 альбомная, 300 dpi."""
-    img = Image.new("RGB", (SW, SH), "white")
+    """Развёртка одного конверта: изображение UW×UH px (115×85,5 мм при 300 dpi)."""
+    img = Image.new("RGB", (UW, UH), "white")
     d = ImageDraw.Draw(img)
     sh._d = d
+
+    FX0, FX1 = SF, SF + FW
+    Y0, Y1, Y2, Y3 = 0, TF, TF + FH, UH
 
     # ── контур реза: клапан → створки → низ ────────────────────────────────
     outline = [
@@ -166,10 +166,30 @@ def unfold(inv, mfr, name, code):
     return img
 
 
+def compose_sheet(items):
+    """Лист А4: ряд из 2 развёрток + ряд из 3 повёрнутых на 90°."""
+    sheet = Image.new("RGB", (SW, SH), "white")
+    band_h = UH + UW                      # высота двух рядов (1010 + 1359)
+    y1 = (SH - band_h) // 2
+    y2 = y1 + UH
+    # ряд 1: две развёртки в обычной ориентации
+    x1 = (SW - (2 * UW + GAP)) // 2
+    sheet.paste(items[0], (x1, y1))
+    sheet.paste(items[1], (x1 + UW + GAP, y1))
+    # ряд 2: три развёртки, повёрнутые на 90°
+    x2 = (SW - (3 * UH + 2 * GAP)) // 2
+    for k in range(3):
+        r = items[2 + k].rotate(90, expand=True)
+        sheet.paste(r, (x2 + k * (UH + GAP), y2))
+    return sheet
+
+
 def main():
-    sheets = [unfold(row[0], row[1], row[2], row[4]) for row in COMPONENTS]
+    unfolds = [unfold(row[0], row[1], row[2], row[4]) for row in COMPONENTS]
+    groups = [unfolds[i:i + 5] for i in range(0, len(unfolds), 5)]
+    sheets = [compose_sheet(g) for g in groups]
     sheets[0].save(OUT_PDF, resolution=DPI, save_all=True, append_images=sheets[1:])
-    print(f"лист сохранён: {OUT_PDF} ({len(sheets)} развёрток)")
+    print(f"лист сохранён: {OUT_PDF} ({len(unfolds)} развёрток, 5 на листе, {len(sheets)} листа)")
 
     from collections import Counter
 
@@ -187,7 +207,11 @@ def main():
 
     prev = os.path.join("/tmp", "envelope-unfold.png")
     sheets[0].resize((SW // 2, SH // 2), Image.LANCZOS).save(prev)
-    print("превью:", prev)
+    crop = os.path.join("/tmp", "envelope-crop.png")
+    x1 = (SW - (2 * UW + GAP)) // 2
+    y1 = (SH - (UH + UW)) // 2
+    sheets[0].crop((x1 - 20, y1 - 20, x1 + UW + 20, y1 + UH + 20)).save(crop)
+    print("превью:", prev, "| кроп:", crop)
 
 
 if __name__ == "__main__":
