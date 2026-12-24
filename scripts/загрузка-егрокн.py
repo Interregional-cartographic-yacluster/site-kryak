@@ -184,6 +184,38 @@ def is_region_obj(obj, pat):
     # в поле regnum отобранных записей.
 
 
+KAT_RE = re.compile(r'федеральн|региональн|местного|выявлен|утрач|категор|историко-культурн', re.I)
+
+
+def status_of(gen, doc):
+    """Категория охраны (фед./рег./местн./выявленный) из полей записи."""
+    out = []
+    def add(pair):
+        pair = pair.strip('; ')
+        if pair and pair not in out:
+            out.append(pair)
+    # прямые поля (schema kachkaev: securityInfo; прочие возможные имена)
+    for src_obj in (gen, doc):
+        if not isinstance(src_obj, dict):
+            continue
+        for k, v in src_obj.items():
+            kk = str(k).lower()
+            if isinstance(v, str) and v and len(v) < 400:
+                if KAT_RE.search(kk) and 'памятник' not in v.lower():
+                    add('%s: %s' % (k, v.strip()))
+                elif re.search(r'федеральн|региональн|местного знач|выявленн|утраченн', v.lower()):
+                    add('%s: %s' % (k, v.strip()))
+    # typologies с категорией (не «вид объекта»)
+    tp = gen.get('typologies')
+    if isinstance(tp, list):
+        for t in tp:
+            if isinstance(t, dict):
+                ty, va = str(t.get('type') or ''), str(t.get('value') or '')
+                if va and KAT_RE.search(ty + ' ' + va) and 'памятник' not in (ty + ' ' + va).lower():
+                    add(((ty + ': ' + va) if ty else va).strip())
+    return '; '.join(out)[:300]
+
+
 def compact(doc, pat):
     """Компактная запись каталога: только нужные поля."""
     if not isinstance(doc, dict):
@@ -211,12 +243,7 @@ def compact(doc, pat):
         if isinstance(addc, list) and addc and isinstance(addc[0], dict) and isinstance(addc[0].get('coordinates'), (list, tuple)):
             coords = list(addc[0]['coordinates'][:2])
     tp = '; '.join('%s: %s' % (t.get('type', ''), t.get('value', '')) for t in gen.get('typologies') or [] if isinstance(t, dict))
-    cat = ''
-    for k in ('category', 'категория', 'categoryType'):
-        v = gen.get(k) or doc.get(k)
-        if isinstance(v, str) and v:
-            cat = v
-            break
+    st = status_of(gen, doc)
     rec = {'id': rid, 'nm': name, 'ad': full_addr}
     reg = find_regnum(doc, pat)
     if reg:
@@ -225,8 +252,8 @@ def compact(doc, pat):
         rec['c'] = coords
     if tp:
         rec['tp'] = tp
-    if cat:
-        rec['ct'] = cat
+    if st:
+        rec['st'] = st
     md = doc.get('modified') or doc.get('lastNativeModified')
     if md:
         rec['md'] = str(md)
