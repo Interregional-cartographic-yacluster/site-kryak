@@ -53,6 +53,22 @@ def log(msg):
 
 # ---------------------------------------------------------------- архивный режим
 
+def archive_valid(path):
+    """Проверка: zip открывается и содержит крупный файл; json/jsons — не крошечный."""
+    if path.lower().endswith('.zip'):
+        if not zipfile.is_zipfile(path):
+            return False
+        try:
+            with zipfile.ZipFile(path) as zf:
+                return max((i.file_size for i in zf.infolist()), default=0) > 100000
+        except Exception:
+            return False
+    try:
+        return os.path.getsize(path) > 10000
+    except OSError:
+        return False
+
+
 def find_archive():
     home = os.path.expanduser('~')
     cands = []
@@ -64,7 +80,15 @@ def find_archive():
             cands.extend(glob.glob(os.path.join(base, pat)))
     cands = [c for c in cands if not os.path.basename(c).startswith('егрокн')]
     cands.sort(key=os.path.getmtime, reverse=True)
-    return cands[0] if cands else None
+    for c in cands:
+        if archive_valid(c):
+            return c
+        log('пропущен невалидный файл (не архив/ошибка сервера, %d байт): %s'
+            % (os.path.getsize(c), os.path.basename(c)))
+    log('Подсказка: если скачивали прямой ссылкой — сервер может отдать страницу ошибки вместо архива.')
+    log('Надёжный способ — кнопка «Скачать» на странице набора, или curl с браузерным User-Agent:')
+    log('  curl -L -A "Mozilla/5.0" -o data-70-structure-17.json.zip "https://opendata.mkrf.ru/opendata/7705851331-egrkn/data-70-structure-17.json.zip"')
+    return None
 
 
 def iter_docs(path):
