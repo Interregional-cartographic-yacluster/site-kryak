@@ -2,12 +2,16 @@
 """Сборка страницы «Электронный каталог ОКН Курской области» (v2).
 Берёт ПОЛНЫЙ стилевой блок исходной страницы (урбанхаб/окн-курск.html),
 добавляет каталог-стили и тело каталога — дизайн сайта не нарушается."""
-import io, re, sys
+import io, json, re, sys
 
 SRC = 'урбанхаб/окн-курск.html'
 OUT = 'урбанхаб/каталог-окн.html'
 
 src = io.open(SRC, encoding='utf-8').read()
+
+# --- 1a. Реестр ЕГРОКН (полный перечень объектов области) ---
+with io.open('documents/каталог-окн/егрокн-реестр-курск.json', encoding='utf-8') as _f:
+    REGISTRY_JS = json.dumps(json.load(_f)['objects'], ensure_ascii=False)
 
 # --- 1. Полный <style> исходника ---
 m = re.search(r'<style>\n(.*?)\n</style>', src, re.S)
@@ -54,6 +58,7 @@ BODY = r"""
                 <span class="stat-chip stat-chip--federal" id="stat-federal"></span>
                 <span class="stat-chip stat-chip--regional" id="stat-regional"></span>
                 <span class="stat-chip stat-chip--local" id="stat-local"></span>
+                <span class="stat-chip stat-chip--registry" id="stat-registry"></span>
             </div>
             <div class="header-actions">
                 <a class="law-link" href="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" target="_blank" rel="noopener noreferrer">Интерактивная карта ОКН (3018 объектов) →</a>
@@ -62,7 +67,7 @@ BODY = r"""
 
         <!-- Development note -->
         <section class="dev-note fade-in">
-            <strong>Страница в разработке.</strong> Каталог пополняется: сейчас в нём 27 знаковых объектов Курской области. Названия, адреса, координаты и регистрационные номера ЕГРОКН карточек сверены с официальным дампом ЕГРОКН (портал открытых данных Минкультуры России, версия 70 от 30.10.2026). Полный перечень объектов культурного наследия — на <a href="/урбанхаб/окн-курск">интерактивной карте ОКН</a>.
+            <strong>Каталог пополняется.</strong> Сейчас в нём 27 знаковых объектов с подробными описаниями и полный реестр объектов культурного наследия Курской области из официального дампа ЕГРОКН (портал открытых данных Минкультуры России, версия 70 от 30.10.2026). Названия, адреса и регистрационные номера сверены с реестром. Полный перечень — также на <a href="/урбанхаб/окн-курск">интерактивной карте ОКН</a>.
         </section>
 
         <!-- Toolbar -->
@@ -76,6 +81,7 @@ BODY = r"""
                     <button class="chip" data-status="federal">Федеральные</button>
                     <button class="chip" data-status="regional">Региональные</button>
                     <button class="chip" data-status="local">Местные</button>
+                    <button class="chip" data-status="registry">ЕГРОКН</button>
                 </div>
                 <div class="toolbar-selects">
                     <select id="type-filter" aria-label="Тип объекта">
@@ -98,6 +104,7 @@ BODY = r"""
 
         <!-- Cards -->
         <section class="cards" id="cards"></section>
+        <div class="load-more-wrap"><button class="chip" id="load-more" style="display:none">Показать ещё</button></div>
 
         <!-- Sources -->
         <section class="sources fade-in">
@@ -184,27 +191,46 @@ BODY = r"""
         {id:26, name:'Храм Иоакима и Анны', status:'regional', type:'temple', address:'с. Долгое', place:'Золотухинский район', years:'1852', year:1852, egrkn:'461610561200015', photo:'', link:'', desc:'Пятикупольный храм в русско-византийском стиле по образцовому проекту Константина Тона, построенный на средства мещанина И. А. Воронина, с трапезной и трёхъярусной шатровой колокольней. Разрушенные в 1930-е малые купола восстановлены к 2008 году.', fact:'К тысячелетию Крещения Руси (1988) храм был возвращён верующим и вновь освящён.'},
         {id:27, name:'Усадьба «Моква» (парк и постройки Нелидовых)', status:'federal', type:'estate', address:'д. 1-я Моква, ул. Парковая, 6', place:'Курский район', years:'конец XVIII — XX век', year:1790, coords:[36.095927, 51.712748], egrkn:'461420145380006', photo:'', link:'', desc:'Усадебный комплекс курского губернатора А. И. Нелидова: английский парк на базе древних дубрав вдоль Сейма, система прудов и главный дом в стиле «николаевской готики». Исторический статус — памятник истории и архитектуры республиканского значения; сегодня на территории санаторий, двухсотлетняя дубрава сохранилась.', fact:'Спасская церковь усадьбы была взорвана в 1969 году — на её месте построен профилакторий.'}
     ];
-    const STATUS_LABEL = {federal:'федерального значения', regional:'регионального значения', local:'местного значения'};
+    const REGISTRY = __REGISTRY_JSON__;
+    const STATUS_LABEL = {federal:'федерального значения', regional:'регионального значения', local:'местного значения', registry:'из реестра ЕГРОКН'};
     const TYPE_LABEL = {temple:'Храмы и монастыри', estate:'Усадьбы и парки', civil:'Гражданская архитектура', culture:'Культура и память'};
-    const state = {q:'', status:'all', type:'all', sort:'name'};
+    const state = {q:'', status:'all', type:'all', sort:'name', limit:300};
 
     function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
     function visible() {
         const q = state.q.trim().toLowerCase();
-        let list = DATA.filter(o => {
-            if (state.status !== 'all' && o.status !== state.status) return false;
-            if (state.type !== 'all' && o.type !== state.type) return false;
-            if (!q) return true;
-            return (o.name + ' ' + o.address + ' ' + o.place + ' ' + o.years).toLowerCase().includes(q);
-        });
-        if (state.sort === 'name') list.sort((a,b) => a.name.localeCompare(b.name, 'ru'));
-        if (state.sort === 'year') list.sort((a,b) => a.year - b.year);
-        if (state.sort === 'year-desc') list.sort((a,b) => b.year - a.year);
+        const hit = s => !q || String(s).toLowerCase().includes(q);
+        let list = [];
+        if (state.status === 'registry') {
+            list = REGISTRY.filter(o => (state.type === 'all' || o.t === state.type)
+                && (hit(o.n) || hit(o.a) || hit(o.r)));
+        } else {
+            list = DATA.filter(o => (state.status === 'all' || o.status === state.status)
+                && (state.type === 'all' || o.type === state.type)
+                && (hit(o.name) || hit(o.address) || hit(o.place) || hit(o.years) || hit(o.egrkn)));
+            if (state.status === 'all') {
+                const reg = REGISTRY.filter(o => (state.type === 'all' || o.t === state.type)
+                    && (hit(o.n) || hit(o.a) || hit(o.r)));
+                list = list.concat(reg);
+            }
+        }
+        if (state.sort === 'name') list.sort((a,b) => String(a.name || a.n).localeCompare(String(b.name || b.n), 'ru'));
+        if (state.sort === 'year') list.sort((a,b) => (a.year || 9999) - (b.year || 9999));
+        if (state.sort === 'year-desc') list.sort((a,b) => (b.year || 0) - (a.year || 0));
         return list;
     }
 
     function cardHtml(o) {
+        if (o.n) {
+            return '<article class="card" data-id="r' + o.i + '">' +
+                '<div class="card-media"><div class="letter">' + esc(String(o.n).charAt(0)) + '</div>' +
+                '<span class="badge registry">ЕГРОКН</span></div>' +
+                '<div class="card-body"><h3>' + esc(o.n) + '</h3>' +
+                '<p class="card-meta">' + esc(o.a) + '</p>' +
+                '<p class="card-meta"><span class="card-type">' + esc(o.v || 'Объект культурного наследия') + '</span></p>' +
+                '</div></article>';
+        }
         const media = o.photo
             ? '<img src="' + esc(o.photo) + '" alt="' + esc(o.name) + '" loading="lazy">'
             : '<div class="letter">' + esc(o.name.charAt(0)) + '</div>';
@@ -219,31 +245,38 @@ BODY = r"""
 
     function render() {
         const list = visible();
-        document.getElementById('cards').innerHTML = list.map(cardHtml).join('');
-        document.getElementById('results-info').textContent = 'Найдено объектов: ' + list.length + ' из ' + DATA.length;
+        const shown = list.slice(0, state.limit);
+        document.getElementById('cards').innerHTML = shown.map(cardHtml).join('');
+        const extra = list.length > shown.length ? ' · показаны первые ' + shown.length + ' — нажмите «Показать ещё»' : '';
+        document.getElementById('results-info').textContent = 'Найдено объектов: ' + list.length + ' из ' + (DATA.length + REGISTRY.length) + extra;
+        document.getElementById('load-more').style.display = list.length > shown.length ? 'inline-block' : 'none';
     }
 
     function stats() {
         const n = k => DATA.filter(o => o.status === k).length;
-        document.getElementById('stat-total').textContent = 'Объектов в каталоге: ' + DATA.length;
+        document.getElementById('stat-total').textContent = 'Объектов в каталоге: ' + (DATA.length + REGISTRY.length);
         document.getElementById('stat-federal').textContent = 'Федеральных: ' + n('federal');
         document.getElementById('stat-regional').textContent = 'Региональных: ' + n('regional');
         document.getElementById('stat-local').textContent = 'Местных: ' + n('local');
+        document.getElementById('stat-registry').textContent = 'Из реестра ЕГРОКН: ' + REGISTRY.length;
     }
 
-    document.getElementById('search').addEventListener('input', e => { state.q = e.target.value; render(); });
+    document.getElementById('search').addEventListener('input', e => { state.q = e.target.value; state.limit = 300; render(); });
     document.getElementById('status-chips').addEventListener('click', e => {
         const b = e.target.closest('.chip'); if (!b) return;
         document.querySelectorAll('#status-chips .chip').forEach(c => c.classList.remove('active'));
         b.classList.add('active');
-        state.status = b.dataset.status; render();
+        state.status = b.dataset.status; state.limit = 300; render();
     });
-    document.getElementById('type-filter').addEventListener('change', e => { state.type = e.target.value; render(); });
-    document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
+    document.getElementById('type-filter').addEventListener('change', e => { state.type = e.target.value; state.limit = 300; render(); });
+    document.getElementById('load-more').addEventListener('click', () => { state.limit += 500; render(); });
+    document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; state.limit = 300; render(); });
 
     const backdrop = document.getElementById('modal-backdrop');
     function openModal(id) {
-        const o = DATA.find(x => x.id === id); if (!o) return;
+        const rid = String(id);
+        if (rid.charAt(0) === 'r') { openRegistryModal(rid.slice(1)); return; }
+        const o = DATA.find(x => String(x.id) === rid); if (!o) return;
         const hero = document.getElementById('modal-hero');
         hero.style.backgroundImage = o.photo ? 'url("' + o.photo + '")' : 'linear-gradient(135deg, #a897e8, #8f7ed6)';
         hero.classList.toggle('no-photo', !o.photo);
@@ -258,9 +291,32 @@ BODY = r"""
         document.getElementById('prop-egrkn').textContent = o.egrkn || '—';
         document.getElementById('modal-desc').textContent = o.desc;
         document.getElementById('modal-fact').textContent = 'Знаете ли вы? ' + o.fact;
+        document.getElementById('modal-fact').style.display = '';
         document.getElementById('modal-yandex').href = o.coords
             ? 'https://yandex.ru/maps/?pt=' + o.coords[0] + '%2C' + o.coords[1] + '&z=17'
             : 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.place + ', ' + o.address);
+        backdrop.classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+    function openRegistryModal(oid) {
+        const o = REGISTRY.find(x => String(x.i) === oid); if (!o) return;
+        const hero = document.getElementById('modal-hero');
+        hero.style.backgroundImage = 'linear-gradient(135deg, #a897e8, #8f7ed6)';
+        hero.classList.add('no-photo');
+        const badge = document.getElementById('modal-badge');
+        badge.className = 'badge registry';
+        badge.textContent = 'Сведения из ЕГРОКН';
+        document.getElementById('modal-title').textContent = o.n;
+        document.getElementById('modal-sub').textContent = o.v || 'Объект культурного наследия';
+        document.getElementById('prop-status').textContent = 'Сведения из ЕГРОКН';
+        document.getElementById('prop-address').textContent = o.a;
+        document.getElementById('prop-years').textContent = '—';
+        document.getElementById('prop-egrkn').textContent = o.r || '—';
+        document.getElementById('modal-desc').textContent = 'Публичные сведения об объекте предоставлены официальным дампом ЕГРОКН (версия 70 от 30.10.2026). Подробное описание будет добавлено при наполнении каталога.';
+        document.getElementById('modal-fact').style.display = 'none';
+        document.getElementById('modal-yandex').href = o.c
+            ? 'https://yandex.ru/maps/?pt=' + o.c[0] + '%2C' + o.c[1] + '&z=17'
+            : 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.a);
         backdrop.classList.add('open');
         document.body.style.overflow = 'hidden';
     }
@@ -270,7 +326,7 @@ BODY = r"""
     }
     document.getElementById('cards').addEventListener('click', e => {
         const card = e.target.closest('.card'); if (!card) return;
-        openModal(Number(card.dataset.id));
+        openModal(card.dataset.id);
     });
     document.getElementById('modal-close').addEventListener('click', closeModal);
     backdrop.addEventListener('click', e => { if (e.target === backdrop) closeModal(); });
@@ -292,6 +348,10 @@ CSS = r"""
         .stat-chip--federal { color: #c62b52; }
         .stat-chip--regional { color: #0e9e94; }
         .stat-chip--local { color: #b57e17; }
+        .stat-chip--registry { color: #5a6fd6; }
+        .badge.registry { color: #5a6fd6; }
+        .load-more-wrap { text-align: center; margin: -6px 0 28px; }
+        .load-more-wrap .chip { padding: 12px 28px; font-size: 0.95rem; }
         .header-actions { margin-top: 24px; }
         .header-actions .law-link { margin-top: 0; background: #ffffff; color: var(--primary-dark); }
         .header-actions .law-link:hover { transform: translateY(-3px); }
@@ -399,7 +459,7 @@ html = (TEMPLATE
         .replace('%%FOOTER%%', footer)
         .replace('%%SCRIPT_FADE%%', script_fade)
         .replace('%%SCRIPT_NAV%%', script_nav)
-        .replace('%%BODY%%', BODY.strip()))
+        .replace('%%BODY%%', BODY.strip().replace('__REGISTRY_JSON__', REGISTRY_JS)))
 
 io.open(OUT, 'w', encoding='utf-8').write(html)
 print('written', OUT, len(html), 'bytes')
