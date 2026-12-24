@@ -121,11 +121,6 @@ BODY = r"""
                     <a href="https://okn.mkrf.ru/" target="_blank" rel="noopener noreferrer">Портал АИС «ЕГРОКН»</a>
                     <a href="https://opendata.mkrf.ru/" target="_blank" rel="noopener noreferrer">Открытые данные (API)</a>
                 </div>
-                <div class="source-card">
-                    <h3>Энциклопедии и краеведение</h3>
-                    <p>Описания и история объектов — Википедия</p>
-                    <a href="https://ru.wikipedia.org/wiki/Курск" target="_blank" rel="noopener noreferrer">Курск — Википедия</a>
-                </div>
             </div>
             <div class="disclaimer">
                 <strong>Правовая информация.</strong> Объекты обозначены без защитных и охранных зон, что следует учитывать согласно <a href="https://www.consultant.ru/document/cons_doc_LAW_37318/12bab00129e1f67054f2ff8c4a9222f95908593d/" target="_blank" rel="noopener noreferrer">статье 34 федерального закона № 73-ФЗ</a>. Каталог носит информационный характер и не заменяет официальные перечни и АИС «ЕГРОКН» (okn.mkrf.ru).
