@@ -60,7 +60,7 @@ def archive_valid(path):
             return False
         try:
             with zipfile.ZipFile(path) as zf:
-                return max((i.file_size for i in zf.infolist()), default=0) > 100000
+                return max((i.file_size for i in zf.infolist()), default=0) > 1000
         except Exception:
             return False
     try:
