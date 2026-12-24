@@ -25,6 +25,7 @@
 import argparse
 import datetime
 import glob
+import io
 import json
 import os
 import re
@@ -66,16 +67,77 @@ def find_archive():
     return cands[0] if cands else None
 
 
-def open_stream(path):
+def iter_docs(path):
+    """Генератор (имя_файла, документы) из архива/файла.
+
+    Реальная структура архива data-70-structure-16.json.zip: файлы-части
+    1.json, 2.json, … — каждый цельный JSON (обычно массив записей).
+    Запасные варианты: один массив в файле, объект, поток строк (.jsons).
+    """
+    def parse_whole(text):
+        try:
+            return json.loads(text)
+        except Exception:
+            return None
+
     if path.lower().endswith('.zip'):
         zf = zipfile.ZipFile(path)
-        members = [n for n in zf.namelist() if n.lower().endswith(('.jsons', '.json', '.ndjson'))] or zf.namelist()
-        log('в архиве: %s' % ', '.join(zf.namelist()[:10]))
-        member = max(members, key=lambda n: zf.getinfo(n).file_size)
-        log('читаю: %s' % member)
-        import io
-        return io.TextIOWrapper(zf.open(member), encoding='utf-8', errors='replace')
-    return open(path, 'r', encoding='utf-8', errors='replace')
+        members = [n for n in sorted(zf.namelist()) if not zf.getinfo(n).is_dir()]
+        log('в архиве %d файлов: %s%s' % (len(members), ', '.join(members[:12]), ' …' if len(members) > 12 else ''))
+        for name in members:
+            try:
+                with zf.open(name) as f:
+                    text = f.read().decode('utf-8', 'replace')
+            except Exception as e:
+                log('  %s: не читается (%s)' % (name, e))
+                continue
+            obj = parse_whole(text)
+            del text
+            if isinstance(obj, list):
+                yield name, obj
+            elif isinstance(obj, dict):
+                yield name, [obj]
+            else:
+                # цельно не распарсился — поток строк
+                cnt, buf = 0, []
+                try:
+                    with zf.open(name) as f:
+                        for raw in io.TextIOWrapper(f, encoding='utf-8', errors='replace'):
+                            line = raw.strip()
+                            if not line:
+                                continue
+                            d = parse_whole(line)
+                            if d is None:
+                                continue
+                            cnt += 1
+                            buf.append(d)
+                            if len(buf) >= 20000:
+                                yield name, buf
+                                buf = []
+                except Exception as e:
+                    log('  %s: поток прерван (%s)' % (name, e))
+                if buf:
+                    yield name, buf
+                if cnt:
+                    log('  %s: построчно %d документов' % (name, cnt))
+    else:
+        text = open(path, 'r', encoding='utf-8', errors='replace').read()
+        obj = parse_whole(text)
+        if isinstance(obj, list):
+            yield os.path.basename(path), obj
+        elif isinstance(obj, dict):
+            yield os.path.basename(path), [obj]
+        else:
+            buf = []
+            for line in text.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                d = parse_whole(line)
+                if d is not None:
+                    buf.append(d)
+            if buf:
+                yield os.path.basename(path), buf
 
 
 def find_regnum(obj, pat, depth=0):
@@ -111,6 +173,8 @@ def is_region_obj(obj, pat):
 
 def compact(doc, pat):
     """Компактная запись каталога: только нужные поля."""
+    if not isinstance(doc, dict):
+        return None
     gen = {}
     try:
         gen = (doc.get('data') or {}).get('general') or {}
@@ -158,36 +222,33 @@ def compact(doc, pat):
 def run_file(file_path, region, out_path):
     pat = re.compile(r'^%s\d{13}$' % region)
     log('== Архивный режим: %s ==' % file_path)
-    kept, scanned, errors, rawkept = [], 0, 0, 0
+    kept, scanned, errors = [], 0, 0
     sample_shown = False
     try:
-        stream = open_stream(file_path)
-        for line in stream:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                doc = json.loads(line)
-            except Exception:
-                errors += 1
-                continue
-            scanned += 1
-            if scanned == 1 and not sample_shown:
-                log('поля записи: %s' % (sorted(doc.keys())[:20] if isinstance(doc, dict) else type(doc).__name__))
-                sample_shown = True
-            if is_region_obj(doc, pat):
-                rec = compact(doc, pat)
-                if 'raw' in rec:
-                    rawkept += 1
-                kept.append(rec)
-                if len(kept) <= 2:
-                    log('пример отобранной записи: %s' % json.dumps(rec, ensure_ascii=False)[:400])
-            if scanned % 50000 == 0:
-                log('  … просмотрено %d, отобрано %d' % (scanned, len(kept)))
+        for name, docs in iter_docs(file_path):
+            before = len(kept)
+            for doc in docs:
+                scanned += 1
+                if not isinstance(doc, dict):
+                    errors += 1
+                    continue
+                if not sample_shown:
+                    log('поля записи: %s' % sorted(doc.keys())[:20])
+                    gen = (doc.get('data') or {}).get('general')
+                    if isinstance(gen, dict):
+                        log('поля data.general: %s' % sorted(gen.keys())[:24])
+                    sample_shown = True
+                if is_region_obj(doc, pat):
+                    rec = compact(doc, pat)
+                    if rec:
+                        kept.append(rec)
+                        if len(kept) <= 2:
+                            log('пример отобранной записи: %s' % json.dumps(rec, ensure_ascii=False)[:400])
+            log('  %s: записей %d, отобрано %d (просмотрено всего %d)' % (name, len(docs), len(kept) - before, scanned))
     except KeyboardInterrupt:
         log('\nпрервано — сохраняю полученное')
-    log('Итого: просмотрено %d, ошибок строк: %d, отобрано региона %s: %d (сырых: %d)'
-        % (scanned, errors, region, len(kept), rawkept))
+    log('Итого: просмотрено %d, пропущено не-словарей: %d, отобрано региона %s: %d'
+        % (scanned, errors, region, len(kept)))
     out = {
         'source': 'ЕГРОКН: официальный дамп opendata.mkrf.ru (%s)' % os.path.basename(file_path),
         'region': region,
