@@ -5,22 +5,22 @@
 Главный (архивный) режим — БЕЗ ключа API:
   1) откройте в браузере https://opendata.mkrf.ru/opendata/7705851331-egrkn/
      и нажмите «Скачать» в правом верхнем углу — скачается архив data-….json.zip;
-  2) py egrkn.py --out egrkn-kursk.json
-     (скрипт сам найдёт свежий архив в «Загрузках» или рядом;
-     можно указать явно: --file "путь\к\data-….json.zip" или к распакованному .jsons);
-  3) пришлите полученный egrkn-kursk.json в беседу.
+     В ЧАТ ЗАГРУЖАТЬ ЕГО НЕ НУЖНО — он остаётся на диске;
+  2) py egrkn.py --out egrkn-курск-кратко.json
+     (скрипт сам найдёт свежий архив в «Загрузках»; можно явно: --file "путь");
+  3) в чат отправляется КОМПАКТНЫЙ файл (егрокн-курск-кратко.json, ~1 МБ):
+     только номер ЕГРОКН, название, адрес, координаты, категория, типология.
+     Если файл не помещается — скрипт сам создаст части (…-часть1.json, …) —
+     пришлите их по очереди. Первые записи также печатаются в консоль —
+     их можно скопировать в чат текстом.
 
-Формат дампа (подтверждён по данным проекта how-old-is-this.house):
+Формат дампа (подтверждён по проекту how-old-is-this.house):
   .jsons — JSON-стрим: по одному объекту в строке:
     {"nativeId": …, "nativeName": …, "modified": …,
-     "data": {"general": {"address": {"fullAddress": …, "mapPosition": {GeoJSON Point}},
-                          "photo": {…}, "typologies": [{…}], "securityInfo": …, …}}}
+     "data": {"general": {"address": {"fullAddress": …, "mapPosition": {GeoJSON}},
+                          "photo": {…}, "typologies": [{…}], "securityInfo": …}}}
 
-Резервный режим (--api) — REST API v2 (X-API-KEY); установленная среда ответов
-зафиксирована в историях запусков v1–v6 (индекс версий, ignored-параметры).
-
-Ключ/персональные данные НЕ сохраняются в репозитории.
-Ctrl+C: частичные данные сохраняются.
+Ключ/персональные данные НЕ сохраняются в репозитории. Ctrl+C сохраняет частичное.
 """
 import argparse
 import datetime
@@ -38,10 +38,12 @@ import zipfile
 ALIAS = '7705851331-egrkn'
 BASE = 'https://opendata.mkrf.ru/v2'
 DEFAULT_REGION = '46'
-DEFAULT_OUT = 'егрокн-курск.json'
-SEARCH_DIRS = ['Downloads', '.']  # «Загрузки» и текущая папка
-UA = 'kryak-catalog/1.5 (catalog OKN Kursk oblast)'
+DEFAULT_OUT = 'егрокн-курск-кратко.json'
+SEARCH_DIRS = ['Downloads', '.']
+UA = 'kryak-catalog/1.6 (catalog OKN Kursk oblast)'
 REGION_WORDS = ('курская обл', 'г. курск', '"курск"')
+SPLIT_BYTES = 3500000   # размер, при котором файл дополнительно делится на части
+SPLIT_COUNT = 1500      # объектов в части
 
 
 def log(msg):
@@ -59,41 +61,36 @@ def find_archive():
             continue
         for pat in ('*.json.zip', '*.jsons', '*egrkn*.zip', '*.zip'):
             cands.extend(glob.glob(os.path.join(base, pat)))
-    if not cands:
-        return None
     cands = [c for c in cands if not os.path.basename(c).startswith('егрокн')]
     cands.sort(key=os.path.getmtime, reverse=True)
-    return cands[0]
+    return cands[0] if cands else None
 
 
 def open_stream(path):
-    """Возвращает поток строк (.jsons) из файла/архива."""
     if path.lower().endswith('.zip'):
         zf = zipfile.ZipFile(path)
         members = [n for n in zf.namelist() if n.lower().endswith(('.jsons', '.json', '.ndjson'))] or zf.namelist()
         log('в архиве: %s' % ', '.join(zf.namelist()[:10]))
         member = max(members, key=lambda n: zf.getinfo(n).file_size)
-        log('читаю: %s (%.1f МБ в архиве)' % (member, zf.getinfo(member).file_size / 1e6))
+        log('читаю: %s' % member)
         import io
         return io.TextIOWrapper(zf.open(member), encoding='utf-8', errors='replace')
     return open(path, 'r', encoding='utf-8', errors='replace')
 
 
-def find_regnum(obj, pat):
-    """Рекурсивный поиск 15-значного номера ЕГРОКН региона."""
+def find_regnum(obj, pat, depth=0):
+    if depth > 6:
+        return ''
     if isinstance(obj, dict):
         for k, v in obj.items():
-            kk = k.lower()
             if isinstance(v, str) and pat.match(v.strip()):
                 return v.strip()
-            if ('regnum' in kk or 'регномер' in kk) and isinstance(v, str) and pat.match(v.strip()):
-                return v.strip()
-            r = find_regnum(v, pat)
+            r = find_regnum(v, pat, depth + 1)
             if r:
                 return r
     elif isinstance(obj, list):
         for x in obj:
-            r = find_regnum(x, pat)
+            r = find_regnum(x, pat, depth + 1)
             if r:
                 return r
     elif isinstance(obj, str):
@@ -112,10 +109,56 @@ def is_region_obj(obj, pat):
     return any(w in s for w in REGION_WORDS)
 
 
+def compact(doc, pat):
+    """Компактная запись каталога: только нужные поля."""
+    gen = {}
+    try:
+        gen = (doc.get('data') or {}).get('general') or {}
+    except Exception:
+        pass
+    if not isinstance(gen, dict):
+        gen = {}
+    addr = gen.get('address') or {}
+    if not isinstance(addr, dict):
+        addr = {}
+
+    rid = str(doc.get('nativeId') or find_regnum(doc, pat) or '')
+    name = str(doc.get('nativeName') or gen.get('name') or doc.get('name') or '')
+    full_addr = str(addr.get('fullAddress') or doc.get('address') or '')
+    coords = None
+    mp = addr.get('mapPosition')
+    if isinstance(mp, dict) and isinstance(mp.get('coordinates'), (list, tuple)):
+        coords = list(mp['coordinates'][:2])
+    else:
+        addc = gen.get('additionalCoordinates')
+        if isinstance(addc, list) and addc and isinstance(addc[0], dict) and isinstance(addc[0].get('coordinates'), (list, tuple)):
+            coords = list(addc[0]['coordinates'][:2])
+    tp = '; '.join('%s: %s' % (t.get('type', ''), t.get('value', '')) for t in gen.get('typologies') or [] if isinstance(t, dict))
+    cat = ''
+    for k in ('category', 'категория', 'categoryType'):
+        v = gen.get(k) or doc.get(k)
+        if isinstance(v, str) and v:
+            cat = v
+            break
+    rec = {'id': rid, 'nm': name, 'ad': full_addr}
+    if coords:
+        rec['c'] = coords
+    if tp:
+        rec['tp'] = tp
+    if cat:
+        rec['ct'] = cat
+    md = doc.get('modified') or doc.get('lastNativeModified')
+    if md:
+        rec['md'] = str(md)
+    if not name and not full_addr and not rid:
+        rec['raw'] = json.dumps(doc, ensure_ascii=False)[:4000]
+    return rec
+
+
 def run_file(file_path, region, out_path):
     pat = re.compile(r'^%s\d{13}$' % region)
     log('== Архивный режим: %s ==' % file_path)
-    kept, scanned, errors = [], 0, 0
+    kept, scanned, errors, rawkept = [], 0, 0, 0
     sample_shown = False
     try:
         stream = open_stream(file_path)
@@ -130,19 +173,21 @@ def run_file(file_path, region, out_path):
                 continue
             scanned += 1
             if scanned == 1 and not sample_shown:
-                log('поля записи: %s' % sorted(doc.keys())[:20] if isinstance(doc, dict) else type(doc))
-                sub = doc.get('data', {}).get('general') if isinstance(doc, dict) else None
-                if isinstance(sub, dict):
-                    log('поля data.general: %s' % sorted(sub.keys())[:24])
-                log('пример первой записи: %s' % json.dumps(doc, ensure_ascii=False)[:400])
+                log('поля записи: %s' % (sorted(doc.keys())[:20] if isinstance(doc, dict) else type(doc).__name__))
                 sample_shown = True
             if is_region_obj(doc, pat):
-                kept.append(doc)
+                rec = compact(doc, pat)
+                if 'raw' in rec:
+                    rawkept += 1
+                kept.append(rec)
+                if len(kept) <= 2:
+                    log('пример отобранной записи: %s' % json.dumps(rec, ensure_ascii=False)[:400])
             if scanned % 50000 == 0:
                 log('  … просмотрено %d, отобрано %d' % (scanned, len(kept)))
     except KeyboardInterrupt:
         log('\nпрервано — сохраняю полученное')
-    log('Итого: просмотрено %d, ошибок строк: %d, отобрано региона %s: %d' % (scanned, errors, region, len(kept)))
+    log('Итого: просмотрено %d, ошибок строк: %d, отобрано региона %s: %d (сырых: %d)'
+        % (scanned, errors, region, len(kept), rawkept))
     out = {
         'source': 'ЕГРОКН: официальный дамп opendata.mkrf.ru (%s)' % os.path.basename(file_path),
         'region': region,
@@ -153,11 +198,24 @@ def run_file(file_path, region, out_path):
     }
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False)
-    log('Сохранено: %s (%d объектов региона %s, %.1f КБ)' % (out_path, len(kept), region, os.path.getsize(out_path) / 1e3))
+    size = os.path.getsize(out_path)
+    log('Сохранено: %s (%d объектов, %.1f КБ)' % (out_path, len(kept), size / 1e3))
+    if size > SPLIT_BYTES and kept:
+        base, ext = os.path.splitext(out_path)
+        n = 0
+        for i in range(0, len(kept), SPLIT_COUNT):
+            n += 1
+            part = '%s-часть%d%s' % (base, n, ext)
+            with open(part, 'w', encoding='utf-8') as f:
+                json.dump({'region': region, 'count': len(kept[i:i + SPLIT_COUNT]), 'objects': kept[i:i + SPLIT_COUNT]},
+                          f, ensure_ascii=False)
+            log('часть: %s (%d объектов, %.1f КБ)' % (part, len(kept[i:i + SPLIT_COUNT]), os.path.getsize(part) / 1e3))
+        log('Файл велик для чата — пришлите части по очереди.')
     if kept:
-        log('\nГОТОВО. Пришлите файл %s в беседу — каталог будет наполнен данными ЕГРОКН.' % out_path)
+        log('\nГОТОВО. Пришлите в чат %s (или части) — каталог будет наполнен данными ЕГРОКН.'
+            % (out_path if size <= SPLIT_BYTES else 'части'))
     else:
-        log('Объектов региона не найдено — пришлите весь вывод скрипта, разберёмся по полям записей.')
+        log('Объектов региона не найдено — пришлите вывод скрипта текстом, разберёмся по полям.')
 
 
 # ------------------------------------------------------------------ API-режим (резерв)
@@ -191,7 +249,7 @@ def first_list(obj):
     if isinstance(obj, list):
         return obj
     if isinstance(obj, dict):
-        for k in ('data', 'items', 'result', 'results', 'rows', 'docs', 'documents'):
+        for k in ('data', 'items', 'result', 'results', 'rows', 'docs'):
             if isinstance(obj.get(k), list):
                 return obj[k]
         for v in obj.values():
@@ -209,56 +267,44 @@ def run_api(key, region, out_path):
         log('индекс не получен: %s %s' % (code, body[:200]))
         return
     log('документов индекса: %d' % len(docs))
-    matches = [d for d in docs if isinstance(d, dict) and 'егрокн' in str(d.get('name') or '').lower()
-               or 'культурного наследия' in str(d.get('name') or '').lower()]
+    matches = [d for d in docs if isinstance(d, dict)
+               and ('егрокн' in str(d.get('name') or '').lower() or 'культурного наследия' in str(d.get('name') or '').lower())]
     groups = {}
     for d in matches:
         groups.setdefault(d.get('dataset'), []).append(d)
     log('наборов ЕГРОКН по названиям: %d' % len(groups))
-    for ds, g in list(groups.items())[:6]:
-        latest = max(g, key=lambda d: d.get('version') if isinstance(d.get('version'), int) else 0)
-        log('  dataset=%s odSchema=%s v=%s @%s — %s' % (ds, latest.get('odSchema'), latest.get('version'), latest.get('_id'), str(latest.get('name'))[:80]))
-    log('пробы путей (как в v6):')
+    pat = re.compile(r'^%s\d{13}$' % region)
     for ds, g in list(groups.items())[:2]:
         latest = max(g, key=lambda d: d.get('version') if isinstance(d.get('version'), int) else 0)
+        log('  dataset=%s odSchema=%s v=%s @%s — %s' % (ds, latest.get('odSchema'), latest.get('version'),
+                                                        latest.get('_id'), str(latest.get('name'))[:80]))
         for tail in ('$last', '@%s' % latest.get('_id'), str(latest.get('version'))):
-            for head in (urllib.parse.quote(str(ds)), urllib.parse.quote(str(latest.get('odSchema')))):
+            for head in (urllib.parse.quote(str(ds)), urllib.parse.quote(str(latest.get('odSchema') or 'x'))):
                 url = '%s/%s/%s' % (BASE, head, urllib.parse.quote(tail))
                 c2, b2 = api_get(url, key)
                 items = first_list(json.loads(b2)) if c2 == 200 else None
                 verdict = 'записей: %s' % len(items) if items is not None else (b2[:120] or '?')
-                log('  %s %s → %s %s' % (c2, url.split('.ru')[-1][:60], c2, verdict))
-                if items is not None and items and not (isinstance(items[0], dict) and 'odSchema' in items[0]):
-                    pat = re.compile(r'^%s\d{13}$' % region)
-                    kept = [x for x in items if find_regnum(x, pat)]
-                    log('  ЗАПИСИ, региона: %d' % len(kept))
+                log('  %s %s → %s' % (c2, url.split('.ru')[-1][:60], verdict))
+                if items and not (isinstance(items[0], dict) and 'odSchema' in items[0]):
+                    kept = [compact(x, pat) for x in items if find_regnum(x, pat)]
+                    log('  записей региона: %d' % len(kept))
                     if kept:
-                        run_file_from_objects(kept, region, out_path)
+                        with open(out_path, 'w', encoding='utf-8') as f:
+                            json.dump({'source': 'opendata.mkrf.ru API v2 (ЕГРОКН)', 'region': region,
+                                       'count': len(kept), 'objects': kept}, f, ensure_ascii=False)
+                        log('Сохранено: %s (%d)' % (out_path, len(kept)))
                         return
-    log('API-режим не дал записей региона. Используйте архивный режим (см. шапку файла).')
-
-
-def run_file_from_objects(objects, region, out_path):
-    out = {
-        'source': 'opendata.mkrf.ru API v2 (ЕГРОКН)',
-        'region': region,
-        'fetched_at': datetime.datetime.now().isoformat(timespec='seconds'),
-        'count': len(objects),
-        'objects': objects,
-    }
-    with open(out_path, 'w', encoding='utf-8') as f:
-        json.dump(out, f, ensure_ascii=False)
-    log('Сохранено: %s (%d объектов региона %s)' % (out_path, len(objects), region))
+    log('API-режим не дал записей региона — используйте архивный режим (шапка файла).')
 
 
 # ---------------------------------------------------------------------------- main
 
 def main():
-    ap = argparse.ArgumentParser(description='ЕГРОКН: извлечение объектов региона из дампа opendata.mkrf.ru')
-    ap.add_argument('--file', help='путь к data-….json.zip или к .jsons (по умолчанию — автопоиск в «Загрузках»)')
+    ap = argparse.ArgumentParser(description='ЕГРОКН: компактное извлечение объектов региона из дампа opendata.mkrf.ru')
+    ap.add_argument('--file', help='путь к data-….json.zip или .jsons (по умолчанию — автопоиск в «Загрузках»)')
     ap.add_argument('--region', default=DEFAULT_REGION, help='префикс номера ЕГРОКН (46 — Курская область)')
     ap.add_argument('--out', default=DEFAULT_OUT)
-    ap.add_argument('--api', action='store_true', help='резервный режим: REST API v2 (нужен ключ --key)')
+    ap.add_argument('--api', action='store_true', help='резервный режим: REST API v2 (нужен --key)')
     ap.add_argument('--key', help='ключ API для --api')
     args = ap.parse_args()
     if args.api:
@@ -274,7 +320,7 @@ def main():
     if not file_path:
         log('Архив не найден. Инструкция:')
         log('  1) откройте https://opendata.mkrf.ru/opendata/7705851331-egrkn/ в браузере')
-        log('  2) нажмите «Скачать» в правом верхнем углу (скачается data-….json.zip)')
+        log('  2) нажмите «Скачать» (правый верхний угол) — скачается data-….json.zip')
         log('  3) запустите скрипт снова — он найдёт архив в «Загрузках» сам.')
         log('Или укажите путь явно: --file "путь\\к\\data-….json.zip"')
         sys.exit(1)
