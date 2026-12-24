@@ -58,7 +58,6 @@ BODY = r"""
                 <span class="stat-chip stat-chip--federal" id="stat-federal"></span>
                 <span class="stat-chip stat-chip--regional" id="stat-regional"></span>
                 <span class="stat-chip stat-chip--local" id="stat-local"></span>
-                <span class="stat-chip stat-chip--registry" id="stat-registry"></span>
             </div>
             <div class="header-actions">
                 <a class="law-link" href="https://xn------5cdadg1dffdbarxofc0ahvifsn.xn--p1ai/okn-map-v2.html" target="_blank" rel="noopener noreferrer">Интерактивная карта ОКН (3018 объектов) →</a>
@@ -84,7 +83,6 @@ BODY = r"""
                     <button class="chip" data-status="identified">Выявленные</button>
                     <button class="chip" data-status="lost">Утраченные</button>
                     <button class="chip" data-status="nostatus">Без статуса</button>
-                    <button class="chip" data-status="registry">ЕГРОКН</button>
                 </div>
                 <div class="toolbar-selects">
                     <select id="type-filter" aria-label="Тип объекта">
@@ -195,7 +193,7 @@ BODY = r"""
         {id:27, name:'Усадьба «Моква» (парк и постройки Нелидовых)', status:'federal', type:'estate', address:'д. 1-я Моква, ул. Парковая, 6', place:'Курский район', years:'конец XVIII — XX век', year:1790, coords:[36.095927, 51.712748], egrkn:'461420145380006', photo:'', link:'', desc:'Усадебный комплекс курского губернатора А. И. Нелидова: английский парк на базе древних дубрав вдоль Сейма, система прудов и главный дом в стиле «николаевской готики». Исторический статус — памятник истории и архитектуры республиканского значения; сегодня на территории санаторий, двухсотлетняя дубрава сохранилась.', fact:'Спасская церковь усадьбы была взорвана в 1969 году — на её месте построен профилакторий.'}
     ];
     const REGISTRY = __REGISTRY_JSON__;
-    const STATUS_LABEL = {federal:'федерального значения', regional:'регионального значения', local:'местного значения', registry:'из реестра ЕГРОКН'};
+    const STATUS_LABEL = {federal:'федерального значения', regional:'регионального значения', local:'местного значения'};
     const REG_STATUS = {f:'федерального значения', r:'регионального значения', m:'местного значения'};
     const RSK_MSG = {
         identified: 'Статус «выявленный объект» присваивается до включения в единый государственный реестр, поэтому в ЕГРОКН таких записей нет. Перечень выявленных объектов ведёт Управление по государственной охране ОКН Курской области — он отмечен на карте ОКН (страница «Карта»).',
@@ -210,25 +208,15 @@ BODY = r"""
     function visible() {
         const q = state.q.trim().toLowerCase();
         const hit = s => !q || String(s).toLowerCase().includes(q);
-        let list = [];
-        if (state.status === 'registry') {
-            list = REGISTRY.filter(o => (state.type === 'all' || o.t === state.type)
+        let list = DATA.filter(o => (state.status === 'all' || o.status === state.status)
+            && (state.type === 'all' || o.type === state.type)
+            && (hit(o.name) || hit(o.address) || hit(o.place) || hit(o.years) || hit(o.egrkn)));
+        if (!RSK_MSG[state.status]) {
+            const skey = state.status === 'federal' ? 'f' : state.status === 'regional' ? 'r' : 'm';
+            const reg = REGISTRY.filter(o => (state.status === 'all' || o.s === skey)
+                && (state.type === 'all' || o.t === state.type)
                 && (hit(o.n) || hit(o.a) || hit(o.r)));
-        } else {
-            list = DATA.filter(o => (state.status === 'all' || o.status === state.status)
-                && (state.type === 'all' || o.type === state.type)
-                && (hit(o.name) || hit(o.address) || hit(o.place) || hit(o.years) || hit(o.egrkn)));
-            if (state.status === 'all') {
-                const reg = REGISTRY.filter(o => (state.type === 'all' || o.t === state.type)
-                    && (hit(o.n) || hit(o.a) || hit(o.r)));
-                list = list.concat(reg);
-            } else if (!RSK_MSG[state.status]) {
-                const skey = state.status === 'federal' ? 'f' : state.status === 'regional' ? 'r' : 'm';
-                const reg = REGISTRY.filter(o => o.s === skey
-                    && (state.type === 'all' || o.t === state.type)
-                    && (hit(o.n) || hit(o.a) || hit(o.r)));
-                list = list.concat(reg);
-            }
+            list = list.concat(reg);
         }
         if (state.sort === 'name') list.sort((a,b) => String(a.name || a.n).localeCompare(String(b.name || b.n), 'ru'));
         if (state.sort === 'year') list.sort((a,b) => (a.year || 9999) - (b.year || 9999));
@@ -240,7 +228,7 @@ BODY = r"""
         if (o.n) {
             return '<article class="card" data-id="r' + o.i + '">' +
                 '<div class="card-media"><div class="letter">' + esc(String(o.n).charAt(0)) + '</div>' +
-                '<span class="badge registry st-' + (o.s || 'u') + '" title="' + esc(REG_STATUS[o.s] || 'категория не указана') + '">ЕГРОКН · ' + (o.s === 'f' ? 'Ф' : o.s === 'r' ? 'Р' : o.s === 'm' ? 'М' : '—') + '</span></div>' +
+                '<span class="badge st-' + (o.s || 'u') + '">' + esc(REG_STATUS[o.s] || 'категория не указана') + '</span></div>' +
                 '<div class="card-body"><h3>' + esc(o.n) + '</h3>' +
                 '<p class="card-meta">' + esc(o.a) + '</p>' +
                 '<p class="card-meta"><span class="card-type">' + esc(o.v || 'Объект культурного наследия') + '</span></p>' +
@@ -279,7 +267,6 @@ BODY = r"""
         document.getElementById('stat-federal').textContent = 'Федеральных: ' + (n('federal') + rn('f'));
         document.getElementById('stat-regional').textContent = 'Региональных: ' + (n('regional') + rn('r'));
         document.getElementById('stat-local').textContent = 'Местных: ' + (n('local') + rn('m'));
-        document.getElementById('stat-registry').textContent = 'Из реестра ЕГРОКН: ' + REGISTRY.length;
     }
 
     document.getElementById('search').addEventListener('input', e => { state.q = e.target.value; state.limit = 300; render(); });
@@ -325,7 +312,7 @@ BODY = r"""
         hero.style.backgroundImage = 'linear-gradient(135deg, #a897e8, #8f7ed6)';
         hero.classList.add('no-photo');
         const badge = document.getElementById('modal-badge');
-        badge.className = 'badge registry st-' + (o.s || 'u');
+        badge.className = 'badge st-' + (o.s || 'u');
         badge.textContent = 'Объект культурного наследия ' + (REG_STATUS[o.s] || 'категория не указана');
         document.getElementById('modal-title').textContent = o.n;
         document.getElementById('modal-sub').textContent = o.v || 'Объект культурного наследия';
@@ -369,8 +356,6 @@ CSS = r"""
         .stat-chip--federal { color: #c62b52; }
         .stat-chip--regional { color: #0e9e94; }
         .stat-chip--local { color: #b57e17; }
-        .stat-chip--registry { color: #5a6fd6; }
-        .badge.registry { color: #5a6fd6; }
         .badge.st-f { color: #c62b52; }
         .badge.st-r { color: #0e9e94; }
         .badge.st-m { color: #b57e17; }
