@@ -5,25 +5,28 @@
 Портал: https://opendata.mkrf.ru  ·  Спецификация: https://opendata.mkrf.ru/item/api
 Префикс: https://opendata.mkrf.ru/v2 · GET · JSON · заголовок X-API-KEY.
 
-Установлено по итогам запусков:
-  /v2/7705851331-egrkn?limit=N&offset=M — большая общая коллекция
-  (сотни тысяч–миллионы документов; встречаются и «версии наборов»
-  с полями dataset/odSchema/downloadFormats, и, вероятно, записи объектов).
-  Читать её целиком постранично непрактично → этот скрипт:
+Установлено по итогам запусков v1–v4:
+  · /v2/7705851331-egrkn возвращает ИНДЕКС ВЕРСИЙ всех наборов (16712 док-в,
+    ключи _id/created/dataset/odSchema/version/name/modified/downloadFormats),
+    параметры limit/offset и любые фильтры ИГНОРИРУЮТСЯ — дамп целиком ~6 МБ;
+  · среди них 384 версии наборов ЕГРОКН (dataset = внутренний mongo-id);
+  · /v2/{mongo-id}/$last → 404 «Schema not found» (mongo-id не является схемой);
+  · старый API v1 требует логин («Login disabled for …») — не используется.
 
-    ПРОБА 1: образец коллекции (20 первых документов, только названия и ключи);
-    ПРОБА 2: варианты серверного поиска/фильтрации (name, search, $regex,
-             dataset=<mongo-id>, regnum=точный номер, regnum[$regex]=^46);
-    ПРОБА 3: старый API v1 (opendata/v1/<id>) без ключа и с ключом;
-    ЗАКЛЮЧЕНИЕ: если серверный фильтр по региону работает — сразу полная
-    выгрузка объектов региона; иначе — отчёт с найденными mongo-id наборов
-    ЕГРОКН для точечной настройки.
+Стратегия v5 (мало запросов):
+  ШАГ 1. Один запрос — весь индекс версий (сохраняется в файл-справку);
+  ШАГ 2. Группировка по dataset; для наборов ЕГРОКН берём последнюю версию
+         (name/dataset/odSchema/version/modified) и печатаем список;
+  ШАГ 3. Калибровка вида пути данных на первом документе индекса:
+         /v2/{odSchema}/{version} и /v2/{odSchema}/$last;
+  ШАГ 4. Пробуем пути данных наборов ЕГРОКН: /v2/7705851331-egrkn/$last,
+         /v2/{odSchema}/{version}, /v2/{odSchema}/$last, /v2/{dataset}/{version};
+         при успехе — полная выгрузка и отбор записей региона (регномер 46…,
+         резерв — адрес «Курская область»); образец записей сохраняется всегда.
 
-  Ctrl+C в любой момент: частичные данные сохраняются.
-
-Запуск:
-  py egrkn.py --key ВАШ_КЛЮЧ --out egrkn-kursk.json
+Запуск:  py egrkn.py --key ВАШ_КЛЮЧ --out egrkn-kursk.json
 Ключ НЕ сохраняется в репозитории (аргумент или переменная среды MKRF_API_KEY).
+Ctrl+C: частичные данные сохраняются.
 """
 import argparse
 import datetime
@@ -37,20 +40,20 @@ import urllib.parse
 import urllib.request
 
 BASE = 'https://opendata.mkrf.ru/v2'
-CATALOG = '7705851331-egrkn'
-V1_SAMPLE = 'https://opendata.mkrf.ru/opendata/v1/148093'  # Марьино, id из карточки ЕГРОКН
-KNOWN_REGNUM = '461520002300006'                            # усадьба Марьино — маркер объектов
+ALIAS = '7705851331-egrkn'
 DEFAULT_REGION = '46'
-DEFAULT_OUT = 'documents/каталог-окн/егрокн-курск.json'
-UA = 'kryak-catalog/1.2 (catalog OKN Kursk oblast)'
-KEYWORDS = ('реестра объектов культурного наследия', 'культурного наследия', 'егрокн')
+DEFAULT_OUT = 'егрокн-курск.json'
+DUMP_FILE = 'opendata-индекс-версий.json'
+SAMPLE_FILE = 'егрокн-образец.json'
+UA = 'kryak-catalog/1.3 (catalog OKN Kursk oblast)'
+KEYWORDS = ('культурного наследия', 'егрокн')
 
 
 def log(msg):
     print(msg, flush=True)
 
 
-def api_get(url, key, tries=2, timeout=90):
+def api_get(url, key, tries=3, timeout=300):
     req = urllib.request.Request(url, headers={
         'Accept': 'application/json',
         'X-API-KEY': key,
@@ -69,7 +72,7 @@ def api_get(url, key, tries=2, timeout=90):
             if e.code in (502, 503) and attempt < tries:
                 time.sleep(2 * attempt)
                 continue
-            return e.code, body[:400]
+            return e.code, body[:300]
         except (urllib.error.URLError, OSError) as e:
             if attempt < tries:
                 time.sleep(2 * attempt)
@@ -115,181 +118,213 @@ def shorten(s, n=220):
     return s[:n] + ('…' if len(s) > n else '')
 
 
+def is_version_doc(d):
+    return isinstance(d, dict) and 'odSchema' in d and 'dataset' in d
+
+
 def regnum_of(doc, region):
-    """15-значный номер ЕГРОКН региона в документе (или '')."""
+    """15-значный номер ЕГРОКН региона в документе ('' если нет)."""
     if not isinstance(doc, dict):
         return ''
     pat = re.compile(r'^%s\d{13}$' % region)
     for k, v in doc.items():
+        if not isinstance(v, str):
+            continue
         kk = k.lower().replace('_', '').replace('-', '').replace(' ', '')
-        if kk in ('regnum', 'регномер', 'регистрационныйномер', 'regnumber', 'номервреестре') and isinstance(v, str) and pat.match(v.strip()):
+        if pat.match(v.strip()):
             return v.strip()
-        if isinstance(v, str) and pat.match(v.strip()):
+        if kk in ('regnum', 'регномер', 'регистрационныйномер', 'regnumber', 'номервреестре') and pat.match(v.strip()):
             return v.strip()
     return ''
 
 
-def describe_docs(items, region, max_names=5):
-    if not items:
-        log('    (пусто)')
-        return
-    d0 = items[0]
-    if isinstance(d0, dict):
-        log('    ключи первого документа: %s' % list(d0.keys())[:16])
-    hit = 0
-    for it in items:
-        if regnum_of(it, region):
-            hit += 1
-    log('    записей: %d · с номером региона %s: %d' % (len(items), region, hit))
-    for it in items[:max_names]:
-        name = (it.get('name') if isinstance(it, dict) else None) or json.dumps(it, ensure_ascii=False)[:90]
-        log('    · %s' % str(name)[:120])
-    if hit:
-        log('    пример ОКН-записи: %s' % shorten(json.dumps(next(x for x in items if regnum_of(x, region)), ensure_ascii=False), 500))
+def region_docs(items, region):
+    by_reg, by_addr = [], []
+    for x in items:
+        if regnum_of(x, region):
+            by_reg.append(x)
+            continue
+        s = json.dumps(x, ensure_ascii=False).lower() if isinstance(x, dict) else str(x).lower()
+        if 'курская обл' in s or 'г. курск' in s or 'г. курске' in s or '"курск"' in s:
+            by_addr.append(x)
+    return by_reg, by_addr
 
 
-def probe(key, params, base, label):
-    url = base + '?' + urllib.parse.urlencode(params)
+def probe_url(key, url, region, label):
+    """Один запрос; определяет, данные ли это (не индекс версий)."""
     code, body = api_get(url, key)
     obj = parse_json(body) if code == 200 else None
     items = first_list(obj) if obj is not None else None
-    log('%s → %s %s' % (label, code, url[:160]))
-    if code == 200 and items is not None:
-        log('    всего (по метаданным): %s' % (find_total(obj) if find_total(obj) is not None else '—'))
-        describe_docs(items, args_region[0])
+    log('%s → %s %s' % (label, code, url[:150]))
+    if items is None:
+        log('    %s' % shorten(body or '(пусто)'))
+        return None
+    log('    записей в ответе: %d · всего (мета): %s' % (len(items), find_total(obj) or '—'))
+    d0 = items[0] if items else None
+    if isinstance(d0, dict):
+        log('    ключи первого: %s' % list(d0.keys())[:18])
+    if items and is_version_doc(d0):
+        log('    (это индекс версий, не данные набора)')
+        return None
+    hits = sum(1 for x in items if regnum_of(x, region))
+    log('    записей региона %s: %d' % (region, hits))
+    if d0 is not None:
+        log('    пример: %s' % shorten(json.dumps(d0, ensure_ascii=False), 600))
+    return {'url': url, 'items': items, 'obj': obj}
+
+
+def full_items(key, url, first_probe, region, out_path):
+    """Полная выгрузка: сервер либо отдаёт всё сразу (параметры игнорируются),
+    либо поддерживает limit/offset — покрываются оба случая."""
+    items = first_probe['items']
+    if len(items) > 1000:
+        log('параметры игнорируются — весь набор уже в одном ответе (%d записей)' % len(items))
         return items
-    log('    %s' % shorten(body or '(пустой ответ)'))
-    return None
-
-
-args_region = [DEFAULT_REGION]
-
-
-def run(key, region, out_path, page_size):
-    args_region[0] = region
-    cat = '%s/%s' % (BASE, urllib.parse.quote(CATALOG))
-
-    log('== ПРОБА 1: образец коллекции ==')
-    items = probe(key, {'limit': 20, 'offset': 0}, cat, 'GET limit=20')
-
-    log('== ПРОБА 2: серверный поиск/фильтрация ==')
-    found_objects_url = None      # путь + фильтр, где сразу видны ОКН региона
-    version_docs = []             # «версии наборов» с названиями про ЕГРОКН
-    variants = [
-        {'limit': 5, 'offset': 0, 'name': 'реестра объектов культурного наследия'},
-        {'limit': 5, 'offset': 0, 'search': 'реестра объектов культурного наследия'},
-        {'limit': 5, 'offset': 0, 'name[$regex]': 'реестра объектов культурного наследия'},
-        {'limit': 5, 'offset': 0, 'dataset': '5774f64ff2485ab25d8b7f25'},
-        {'limit': 5, 'offset': 0, 'regnum': KNOWN_REGNUM},
-        {'limit': 5, 'offset': 0, 'regnum[$regex]': '^%s' % region},
-    ]
-    for v in variants:
-        got = probe(key, v, cat, 'ПРОБА')
-        if got:
-            docs = [d for d in got if isinstance(d, dict)]
-            obj_hits = [d for d in docs if regnum_of(d, region)]
-            if obj_hits:
-                found_objects_url = (cat, v)
-                log('    >>> ОБНАРУЖЕНЫ ОБЪЕКТЫ РЕГИОНА ЭТИМ ФИЛЬТРОМ <<<')
-            for d in docs:
-                blob = json.dumps(d, ensure_ascii=False).lower()
-                if 'odschema' in blob and any(kw in blob for kw in KEYWORDS):
-                    version_docs.append(d)
-    log('«версий наборов» с ЕГРОКН-названиями: %d' % len(version_docs))
-
-    log('== ПРОБА 3: старый API v1 (образец) ==')
-    code, body = api_get(V1_SAMPLE, key)
-    log('GET %s → %s' % (V1_SAMPLE, code))
-    log('    %s' % shorten(body))
-
-    log('== ЗАКЛЮЧЕНИЕ ==')
-    if found_objects_url:
-        base_url, flt = found_objects_url
-        log('Серверный фильтр работает: %s' % flt)
-        return pull_server_filtered(key, base_url, flt, region, page_size, out_path)
-
-    ds_ids = []
-    for d in version_docs:
-        dsid = d.get('dataset')
-        if dsid and dsid not in ds_ids:
-            ds_ids.append(dsid)
-    if ds_ids:
-        log('Кандидаты mongo-id наборов ЕГРОКН: %s' % ds_ids)
-        for dsid in ds_ids[:5]:
-            for path in ('%s/%s/%s' % (BASE, dsid, urllib.parse.quote('$last')), '%s/%s' % (BASE, dsid)):
-                got = probe(key, {'limit': 5, 'offset': 0}, path, 'ДАННЫЕ НАБОРА')
-                if got and any(regnum_of(d, region) for d in got if isinstance(d, dict)):
-                    log('    >>> ЭТО ДАННЫЕ ОБЪЕКТОВ: %s <<<' % path)
-                    return pull_server_filtered(key, path, {'regnum[$regex]': '^%s' % region}, region, page_size, out_path)
-        log('Пути данных кандидатов не вернули объекты региона.')
-    log('\nОТЧЁТ: автонастройка не завершена — пришлите весь вывод скрипта в беседу,')
-    log('по пробам я укажу точный путь/фильтр (ключ в вывод не попадает).')
-    return None
-
-
-def pull_server_filtered(key, base_url, flt, region, page_size, out_path):
-    """Выгрузка с серверным фильтром (быстро). Ctrl+C сохраняет частичные данные."""
-    log('== ВЫГРУЗКА (серверный фильтр по региону %s) ==' % region)
-    kept, offset, n = [], 0, 1
+    sep = '&' if '?' in url else '?'
+    total = find_total(first_probe['obj'])
+    all_items, offset = list(items), len(items)
     try:
-        while True:
-            params = dict(flt)
-            params['limit'] = page_size
-            params['offset'] = offset
-            url = base_url + '?' + urllib.parse.urlencode(params)
-            code, body = api_get(url, key, tries=4)
+        while total is None or offset < (total or 0):
+            code, body = api_get('%s%slimit=1000&offset=%d' % (url, sep, offset), key)
             obj = parse_json(body) if code == 200 else None
-            items = first_list(obj) if obj is not None else None
-            if items is None:
-                log('  страница %d (offset=%d): %s %s' % (n, offset, code, shorten(body)))
+            page = first_list(obj) if obj is not None else None
+            if not page:
+                if code != 200:
+                    log('  страница offset=%d: %s %s' % (offset, code, shorten(body)))
                 break
-            if not items:
+            all_items.extend(page)
+            offset += len(page)
+            if offset % 10000 < 1000:
+                log('  … получено %d' % len(all_items))
+            if len(page) < 1000:
                 break
-            for d in items:
-                if regnum_of(d, region):
-                    kept.append(d)
-            log('  страница %d: +%d (всего %d)' % (n, len(items), len(kept)))
-            offset += len(items)
-            n += 1
-            if len(items) < page_size:
-                break
-            time.sleep(0.25)
     except KeyboardInterrupt:
-        log('  прервано пользователем — сохраняю частичные данные')
-    save(out_path, kept, region, server_filter=flt)
-    return kept
+        log('  прервано — сохраняю полученное')
+    log('получено записей: %d' % len(all_items))
+    return all_items
 
 
-def save(out_path, kept, region, server_filter=None):
+def save(out_path, kept, region, note=None):
     out = {
         'source': 'opendata.mkrf.ru API v2 (ЕГРОКН)',
         'region': region,
-        'server_filter': server_filter,
         'fetched_at': datetime.datetime.now().isoformat(timespec='seconds'),
+        'note': note,
         'count': len(kept),
         'objects': kept,
     }
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False)
     log('Сохранено: %s (%d объектов региона %s)' % (out_path, len(kept), region))
-    if kept:
-        log('Пришлите этот файл в беседу — каталог будет наполнен данными ЕГРОКН.')
+
+
+def save_sample(items, note):
+    try:
+        with open(SAMPLE_FILE, 'w', encoding='utf-8') as f:
+            json.dump({'note': note, 'sample': items[:30]}, f, ensure_ascii=False, indent=1)
+        log('Образец первых записей: %s (пришлите его, если полная выгрузка не удалась)' % SAMPLE_FILE)
+    except OSError as e:
+        log('образец не сохранён: %s' % e)
+
+
+def run(key, region, out_path):
+    log('== ШАГ 1. Индекс версий наборов (один запрос, ~6 МБ) ==')
+    code, body = api_get('%s/%s' % (BASE, urllib.parse.quote(ALIAS)), key)
+    docs = parse_json(body) if code == 200 else None
+    docs = first_list(docs) if docs is not None else None
+    if not docs:
+        log('индекс не получен: %s %s' % (code, shorten(body)))
+        log('\nОТЧЁТ: пришлите этот вывод в беседу.')
+        sys.exit(1)
+    log('получено документов индекса: %d' % len(docs))
+    try:
+        with open(DUMP_FILE, 'w', encoding='utf-8') as f:
+            json.dump(docs, f, ensure_ascii=False)
+        log('копия индекса сохранена для справки: %s' % DUMP_FILE)
+    except OSError as e:
+        log('копия индекса не сохранена: %s' % e)
+
+    log('== ШАГ 2. Наборы ЕГРОКН в индексе ==')
+    groups = {}
+    for d in docs:
+        if isinstance(d, dict) and d.get('dataset'):
+            groups.setdefault(d['dataset'], []).append(d)
+    log('уникальных наборов в индексе: %d' % len(groups))
+    egrkn = []
+    for ds, g in groups.items():
+        latest = max(g, key=lambda d: ((d.get('version') if isinstance(d.get('version'), int) else 0), str(d.get('modified') or '')))
+        name = str(latest.get('name') or '')
+        if any(kw in name.lower() for kw in KEYWORDS) or 'егрокн' in name.lower():
+            egrkn.append({
+                'dataset': ds,
+                'odSchema': latest.get('odSchema'),
+                'version': latest.get('version'),
+                'name': name,
+                'modified': latest.get('modified'),
+                'versions_count': len(g),
+            })
+    egrkn.sort(key=lambda c: str(c['modified'] or ''), reverse=True)
+    log('наборов с «культурного наследия/ЕГРОКН» в названии: %d' % len(egrkn))
+    for i, c in enumerate(egrkn[:15]):
+        log('%2d. %s\n     dataset=%s · odSchema=%s · version=%s · изменён %s (версий в индексе: %d)'
+            % (i + 1, c['name'][:110], c['dataset'], c['odSchema'], c['version'], c['modified'], c['versions_count']))
+
+    log('== ШАГ 3. Калибровка пути данных (на первом документе индекса) ==')
+    calib_doc = next((d for d in docs if isinstance(d, dict) and d.get('odSchema')), None)
+    calib_ok = False
+    if calib_doc:
+        u = '%s/%s/%s' % (BASE, urllib.parse.quote(str(calib_doc['odSchema'])), urllib.parse.quote(str(calib_doc.get('version') or 1)))
+        r = probe_url(key, u, region, 'КАЛИБРОВКА /v2/{odSchema}/{version}')
+        calib_ok = bool(r)
+        if calib_ok:
+            log('    >>> вид пути /v2/{odSchema}/{version} подтверждён <<<')
+
+    log('== ШАГ 4. Данные ЕГРОКН ==')
+    attempts = [('%s/$last (алиас набора)' % ALIAS, '%s/%s/%s' % (BASE, urllib.parse.quote(ALIAS), urllib.parse.quote('$last')))]
+    for c in egrkn[:4]:
+        od, ds, ver = c['odSchema'], c['dataset'], c['version']
+        if calib_ok and od is not None and isinstance(ver, int):
+            attempts.append(('%s v%s ({odSchema}/{version})' % (c['name'][:40], ver),
+                             '%s/%s/%s' % (BASE, urllib.parse.quote(str(od)), ver)))
+        if od is not None:
+            attempts.append(('%s ({odSchema}/$last)' % c['name'][:40],
+                             '%s/%s/%s' % (BASE, urllib.parse.quote(str(od)), urllib.parse.quote('$last'))))
+    last_data_probe = None
+    try:
+        for label, url in attempts:
+            r = probe_url(key, url, region, 'ПРОБА: %s' % label)
+            if not r:
+                continue
+            last_data_probe = r
+            items = full_items(key, url, r, region, out_path)
+            by_reg, by_addr = region_docs(items, region)
+            log('отбор: по регномеру %s — %d; по адресу «Курск» — %d' % (region, len(by_reg), len(by_addr)))
+            if by_reg or by_addr:
+                save(out_path, by_reg or by_addr, region, note={'url': url, 'filter': 'regnum' if by_reg else 'address'})
+                save_sample(by_reg or by_addr, note={'url': url})
+                log('\nГОТОВО. Пришлите файл %s в беседу — каталог будет наполнен данными ЕГРОКН.' % out_path)
+                return
+            log('данные получены, но записей региона не видно — сохраняю образец структуры')
+            save_sample(items, note={'url': url, 'problem': 'region filter empty'})
+    except KeyboardInterrupt:
+        log('\nпрервано пользователем')
+    log('\nОТЧЁТ: рабочий путь данных не найден автоматически.')
+    log('Пришлите в беседу: весь вывод скрипта и файл %s (если создавался).' % DUMP_FILE)
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Загрузка ЕГРОКН (opendata.mkrf.ru API v2) — режим проб')
+    ap = argparse.ArgumentParser(description='Загрузка ЕГРОКН (opendata.mkrf.ru API v2), стратегия v5')
     ap.add_argument('--key', help='ключ API (или переменная окружения MKRF_API_KEY)')
     ap.add_argument('--region', default=DEFAULT_REGION, help='префикс номера ЕГРОКН (46 — Курская область)')
-    ap.add_argument('--page-size', type=int, default=500)
     ap.add_argument('--out', default=DEFAULT_OUT)
     args = ap.parse_args()
     key = args.key or os.environ.get('MKRF_API_KEY')
     if not key:
         ap.error('укажите --key или переменную окружения MKRF_API_KEY')
     try:
-        run(key, args.region, args.out, args.page_size)
+        run(key, args.region, args.out)
     except KeyboardInterrupt:
-        log('\nПрервано. Частичные данные не собраны — запустите заново при необходимости.')
+        log('\nПрервано.')
 
 
 if __name__ == '__main__':
