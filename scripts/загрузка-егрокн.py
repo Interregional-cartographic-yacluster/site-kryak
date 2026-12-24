@@ -41,7 +41,7 @@ BASE = 'https://opendata.mkrf.ru/v2'
 DEFAULT_REGION = '46'
 DEFAULT_OUT = 'егрокн-курск-кратко.json'
 SEARCH_DIRS = ['Downloads', '.']
-UA = 'kryak-catalog/1.6 (catalog OKN Kursk oblast)'
+UA = 'kryak-catalog/1.7 (catalog OKN Kursk oblast)'
 REGION_WORDS = ('курская обл', 'г. курск', '"курск"')
 SPLIT_BYTES = 3500000   # размер, при котором файл дополнительно делится на части
 SPLIT_COUNT = 1500      # объектов в части
@@ -161,14 +161,27 @@ def find_regnum(obj, pat, depth=0):
     return ''
 
 
-def is_region_obj(obj, pat):
-    if find_regnum(obj, pat):
-        return True
+def in_kursk_bbox(coords):
+    # прямоугольник Курской области (с запасом): lon 33.2–38.6, lat 50.6–52.9
     try:
-        s = json.dumps(obj, ensure_ascii=False).lower()
+        lon, lat = float(coords[0]), float(coords[1])
+        return 33.2 <= lon <= 38.6 and 50.6 <= lat <= 52.9
     except Exception:
         return False
-    return any(w in s for w in REGION_WORDS)
+
+
+def is_region_obj(obj, pat):
+    if not isinstance(obj, dict):
+        return False
+    gen = (obj.get('data') or {}).get('general') or {}
+    addr = (gen.get('address') or {}) if isinstance(gen, dict) else {}
+    fa = str(addr.get('fullAddress') or '').lower()
+    if 'курская' in fa or 'курск,' in fa or fa.startswith('г. курск'):
+        return True
+    return in_kursk_bbox(addr.get('mapPosition', {}).get('coordinates'))
+    # прим.: регномер 46… НЕ является критерием включения — в дампе он бывает
+    # и у записей других регионов (связанные поля); сам регномер сохраняется
+    # в поле regnum отобранных записей.
 
 
 def compact(doc, pat):
@@ -205,6 +218,9 @@ def compact(doc, pat):
             cat = v
             break
     rec = {'id': rid, 'nm': name, 'ad': full_addr}
+    reg = find_regnum(doc, pat)
+    if reg:
+        rec['regnum'] = reg
     if coords:
         rec['c'] = coords
     if tp:
@@ -223,6 +239,7 @@ def run_file(file_path, region, out_path):
     pat = re.compile(r'^%s\d{13}$' % region)
     log('== Архивный режим: %s ==' % file_path)
     kept, scanned, errors = [], 0, 0
+    seen_ids, dup = set(), 0
     sample_shown = False
     try:
         for name, docs in iter_docs(file_path):
@@ -241,14 +258,19 @@ def run_file(file_path, region, out_path):
                 if is_region_obj(doc, pat):
                     rec = compact(doc, pat)
                     if rec:
+                        key = rec.get('id') or json.dumps(rec, sort_keys=True, ensure_ascii=False)[:200]
+                        if key in seen_ids:
+                            dup += 1
+                            continue
+                        seen_ids.add(key)
                         kept.append(rec)
                         if len(kept) <= 2:
                             log('пример отобранной записи: %s' % json.dumps(rec, ensure_ascii=False)[:400])
             log('  %s: записей %d, отобрано %d (просмотрено всего %d)' % (name, len(docs), len(kept) - before, scanned))
     except KeyboardInterrupt:
         log('\nпрервано — сохраняю полученное')
-    log('Итого: просмотрено %d, пропущено не-словарей: %d, отобрано региона %s: %d'
-        % (scanned, errors, region, len(kept)))
+    log('Итого: просмотрено %d, пропущено не-словарей: %d, отобрано региона %s: %d (дубликатов: %d, с регномером: %d)'
+        % (scanned, errors, region, len(kept), dup, sum(1 for o in kept if o.get('regnum'))))
     out = {
         'source': 'ЕГРОКН: официальный дамп opendata.mkrf.ru (%s)' % os.path.basename(file_path),
         'region': region,
