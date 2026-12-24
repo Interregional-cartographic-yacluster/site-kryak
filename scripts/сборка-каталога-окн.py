@@ -67,7 +67,7 @@ BODY = r"""
 
         <!-- Development note -->
         <section class="dev-note fade-in">
-            <strong>Каталог пополняется.</strong> Сейчас в нём 27 знаковых объектов с подробными описаниями и полный реестр объектов культурного наследия Курской области из официального дампа ЕГРОКН (портал открытых данных Минкультуры России, версия 70 от 30.10.2026). Названия, адреса и регистрационные номера сверены с реестром. Полный перечень — также на <a href="/урбанхаб/окн-курск">интерактивной карте ОКН</a>.
+            <strong>Каталог пополняется.</strong> Сейчас в нём 27 знаковых объектов с подробными описаниями и полный реестр объектов культурного наследия Курской области из официального дампа ЕГРОКН (портал открытых данных Минкультуры России, версия 70 от 30.10.2026). Названия, адреса, регистрационные номера и категории значения сверены с реестром. Статусы «Выявленные», «Утраченные» и «Без статуса» (как в легенде карты РСК) в ЕГРОКН не встречаются: выявленные объекты ещё не включены в реестр, утраченные из него исключаются — их перечни может предоставить Управление по государственной охране ОКН. Полный перечень — также на <a href="/урбанхаб/окн-курск">интерактивной карте ОКН</a>.
         </section>
 
         <!-- Toolbar -->
@@ -81,6 +81,9 @@ BODY = r"""
                     <button class="chip" data-status="federal">Федеральные</button>
                     <button class="chip" data-status="regional">Региональные</button>
                     <button class="chip" data-status="local">Местные</button>
+                    <button class="chip" data-status="identified">Выявленные</button>
+                    <button class="chip" data-status="lost">Утраченные</button>
+                    <button class="chip" data-status="nostatus">Без статуса</button>
                     <button class="chip" data-status="registry">ЕГРОКН</button>
                 </div>
                 <div class="toolbar-selects">
@@ -193,6 +196,12 @@ BODY = r"""
     ];
     const REGISTRY = __REGISTRY_JSON__;
     const STATUS_LABEL = {federal:'федерального значения', regional:'регионального значения', local:'местного значения', registry:'из реестра ЕГРОКН'};
+    const REG_STATUS = {f:'федерального значения', r:'регионального значения', m:'местного значения'};
+    const RSK_MSG = {
+        identified: 'Статус «выявленный объект» присваивается до включения в единый государственный реестр, поэтому в ЕГРОКН таких записей нет. Перечень выявленных объектов ведёт Управление по государственной охране ОКН Курской области — он отмечен на карте ОКН (страница «Карта»).',
+        lost: 'Утраченные объекты исключаются из реестра ЕГРОКН, поэтому в каталоге их нет. Перечень утраченных объектов ведёт Управление по государственной охране ОКН Курской области — он отмечен на карте ОКН (страница «Карта»).',
+        nostatus: 'Категория «без статуса» на карте РСК обозначает объекты без установленной категории охраны; в ЕГРОКН среди объектов Курской области таких записей нет.'
+    };
     const TYPE_LABEL = {temple:'Храмы и монастыри', estate:'Усадьбы и парки', civil:'Гражданская архитектура', culture:'Культура и память'};
     const state = {q:'', status:'all', type:'all', sort:'name', limit:300};
 
@@ -213,6 +222,12 @@ BODY = r"""
                 const reg = REGISTRY.filter(o => (state.type === 'all' || o.t === state.type)
                     && (hit(o.n) || hit(o.a) || hit(o.r)));
                 list = list.concat(reg);
+            } else if (!RSK_MSG[state.status]) {
+                const skey = state.status === 'federal' ? 'f' : state.status === 'regional' ? 'r' : 'm';
+                const reg = REGISTRY.filter(o => o.s === skey
+                    && (state.type === 'all' || o.t === state.type)
+                    && (hit(o.n) || hit(o.a) || hit(o.r)));
+                list = list.concat(reg);
             }
         }
         if (state.sort === 'name') list.sort((a,b) => String(a.name || a.n).localeCompare(String(b.name || b.n), 'ru'));
@@ -225,7 +240,7 @@ BODY = r"""
         if (o.n) {
             return '<article class="card" data-id="r' + o.i + '">' +
                 '<div class="card-media"><div class="letter">' + esc(String(o.n).charAt(0)) + '</div>' +
-                '<span class="badge registry">ЕГРОКН</span></div>' +
+                '<span class="badge registry st-' + (o.s || 'u') + '" title="' + esc(REG_STATUS[o.s] || 'категория не указана') + '">ЕГРОКН · ' + (o.s === 'f' ? 'Ф' : o.s === 'r' ? 'Р' : o.s === 'm' ? 'М' : '—') + '</span></div>' +
                 '<div class="card-body"><h3>' + esc(o.n) + '</h3>' +
                 '<p class="card-meta">' + esc(o.a) + '</p>' +
                 '<p class="card-meta"><span class="card-type">' + esc(o.v || 'Объект культурного наследия') + '</span></p>' +
@@ -247,17 +262,23 @@ BODY = r"""
         const list = visible();
         const shown = list.slice(0, state.limit);
         document.getElementById('cards').innerHTML = shown.map(cardHtml).join('');
-        const extra = list.length > shown.length ? ' · показаны первые ' + shown.length + ' — нажмите «Показать ещё»' : '';
-        document.getElementById('results-info').textContent = 'Найдено объектов: ' + list.length + ' из ' + (DATA.length + REGISTRY.length) + extra;
+        const info = document.getElementById('results-info');
+        if (!list.length && RSK_MSG[state.status]) {
+            info.textContent = 'Нет объектов с этим статусом в реестре ЕГРОКН. ' + RSK_MSG[state.status];
+        } else {
+            const extra = list.length > shown.length ? ' · показаны первые ' + shown.length + ' — нажмите «Показать ещё»' : '';
+            info.textContent = 'Найдено объектов: ' + list.length + ' из ' + (DATA.length + REGISTRY.length) + extra;
+        }
         document.getElementById('load-more').style.display = list.length > shown.length ? 'inline-block' : 'none';
     }
 
     function stats() {
         const n = k => DATA.filter(o => o.status === k).length;
+        const rn = s => REGISTRY.filter(o => o.s === s).length;
         document.getElementById('stat-total').textContent = 'Объектов в каталоге: ' + (DATA.length + REGISTRY.length);
-        document.getElementById('stat-federal').textContent = 'Федеральных: ' + n('federal');
-        document.getElementById('stat-regional').textContent = 'Региональных: ' + n('regional');
-        document.getElementById('stat-local').textContent = 'Местных: ' + n('local');
+        document.getElementById('stat-federal').textContent = 'Федеральных: ' + (n('federal') + rn('f'));
+        document.getElementById('stat-regional').textContent = 'Региональных: ' + (n('regional') + rn('r'));
+        document.getElementById('stat-local').textContent = 'Местных: ' + (n('local') + rn('m'));
         document.getElementById('stat-registry').textContent = 'Из реестра ЕГРОКН: ' + REGISTRY.length;
     }
 
@@ -304,11 +325,11 @@ BODY = r"""
         hero.style.backgroundImage = 'linear-gradient(135deg, #a897e8, #8f7ed6)';
         hero.classList.add('no-photo');
         const badge = document.getElementById('modal-badge');
-        badge.className = 'badge registry';
-        badge.textContent = 'Сведения из ЕГРОКН';
+        badge.className = 'badge registry st-' + (o.s || 'u');
+        badge.textContent = 'Объект культурного наследия ' + (REG_STATUS[o.s] || 'категория не указана');
         document.getElementById('modal-title').textContent = o.n;
         document.getElementById('modal-sub').textContent = o.v || 'Объект культурного наследия';
-        document.getElementById('prop-status').textContent = 'Сведения из ЕГРОКН';
+        document.getElementById('prop-status').textContent = REG_STATUS[o.s] || 'категория не указана';
         document.getElementById('prop-address').textContent = o.a;
         document.getElementById('prop-years').textContent = '—';
         document.getElementById('prop-egrkn').textContent = o.r || '—';
@@ -350,6 +371,10 @@ CSS = r"""
         .stat-chip--local { color: #b57e17; }
         .stat-chip--registry { color: #5a6fd6; }
         .badge.registry { color: #5a6fd6; }
+        .badge.st-f { color: #c62b52; }
+        .badge.st-r { color: #0e9e94; }
+        .badge.st-m { color: #b57e17; }
+        .badge.st-u { color: #5a6fd6; }
         .load-more-wrap { text-align: center; margin: -6px 0 28px; }
         .load-more-wrap .chip { padding: 12px 28px; font-size: 0.95rem; }
         .header-actions { margin-top: 24px; }
