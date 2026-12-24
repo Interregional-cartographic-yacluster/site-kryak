@@ -173,10 +173,17 @@ def in_kursk_bbox(coords):
 def is_region_obj(obj, pat):
     if not isinstance(obj, dict):
         return False
-    gen = (obj.get('data') or {}).get('general') or {}
+    gen = general_of(obj)
     addr = (gen.get('address') or {}) if isinstance(gen, dict) else {}
     fa = str(addr.get('fullAddress') or '').lower()
     if 'курская' in fa or 'курск,' in fa or fa.startswith('г. курск'):
+        return True
+    reg_val = str((gen.get('region') or {}).get('value') or '').lower() if isinstance(gen.get('region'), dict) else ''
+    if 'курская' in reg_val:
+        return True
+    # адрес-строка (структура 17 может хранить адрес иначе)
+    addr_str = ' '.join(str(v) for v in addr.values() if isinstance(v, str)).lower()
+    if 'курская' in addr_str or addr_str.startswith('г. курск'):
         return True
     return in_kursk_bbox(addr.get('mapPosition', {}).get('coordinates'))
     # прим.: регномер 46… НЕ является критерием включения — в дампе он бывает
@@ -194,6 +201,10 @@ def status_of(gen, doc):
         pair = pair.strip('; ')
         if pair and pair not in out:
             out.append(pair)
+    # структура 17: categoryType.value — категория значения
+    ct = gen.get('categoryType')
+    if isinstance(ct, dict) and ct.get('value'):
+        add(str(ct['value']).strip())
     # прямые поля (schema kachkaev: securityInfo; прочие возможные имена)
     for src_obj in (gen, doc):
         if not isinstance(src_obj, dict):
@@ -216,22 +227,45 @@ def status_of(gen, doc):
     return '; '.join(out)[:300]
 
 
-def compact(doc, pat):
-    """Компактная запись каталога: только нужные поля."""
+def general_of(doc):
+    """Блок general записи: структура 16 — doc.data.general, структура 17 — doc.general."""
     if not isinstance(doc, dict):
+        return {}
+    gen = doc.get('general')
+    if not isinstance(gen, dict):
+        gen = (doc.get('data') or {}).get('general') if isinstance(doc.get('data'), dict) else {}
+    return gen if isinstance(gen, dict) else {}
+
+
+def first_coord(obj):
+    """(долгота, широта) из {x, y} или {coordinates: [...]} либо None."""
+    if not isinstance(obj, dict):
         return None
-    gen = {}
     try:
-        gen = (doc.get('data') or {}).get('general') or {}
+        x, y = obj.get('x'), obj.get('y')
+        if x is not None and y is not None:
+            lon, lat = float(x), float(y)
+            return (lon, lat) if abs(lon) <= 180 and abs(lat) <= 90 else None
+        c = obj.get('coordinates')
+        if isinstance(c, (list, tuple)) and len(c) >= 2:
+            return (float(c[0]), float(c[1]))
     except Exception:
         pass
-    if not isinstance(gen, dict):
-        gen = {}
+    return None
+
+
+def compact(doc, pat):
+    """Компактная запись каталога: только нужные поля (структуры 16 и 17)."""
+    if not isinstance(doc, dict):
+        return None
+    gen = general_of(doc)
     addr = gen.get('address') or {}
     if not isinstance(addr, dict):
         addr = {}
 
-    rid = str(doc.get('nativeId') or find_regnum(doc, pat) or '')
+    rid = str(doc.get('nativeId') or gen.get('id') or (doc.get('info') or {}).get('id') if isinstance(doc.get('info'), dict) else doc.get('nativeId') or gen.get('id') or '')
+    if not rid:
+        rid = str(find_regnum(doc, pat) or '')
     name = str(doc.get('nativeName') or gen.get('name') or doc.get('name') or '')
     full_addr = str(addr.get('fullAddress') or doc.get('address') or '')
     coords = None
@@ -242,10 +276,22 @@ def compact(doc, pat):
         addc = gen.get('additionalCoordinates')
         if isinstance(addc, list) and addc and isinstance(addc[0], dict) and isinstance(addc[0].get('coordinates'), (list, tuple)):
             coords = list(addc[0]['coordinates'][:2])
-    tp = '; '.join('%s: %s' % (t.get('type', ''), t.get('value', '')) for t in gen.get('typologies') or [] if isinstance(t, dict))
+        else:
+            crd = gen.get('coords')
+            if isinstance(crd, dict):
+                cand = first_coord(crd.get('center'))
+                if cand is None and isinstance(crd.get('selfCoord'), list) and crd['selfCoord']:
+                    cand = first_coord(crd['selfCoord'][0])
+                coords = list(cand) if cand else None
+    tp = '; '.join('%s: %s' % (t.get('type', ''), t.get('value', '')) for t in gen.get('typologies') or [] if isinstance(t, dict) if str(t.get('value') or '').strip())
+    for tk, tv in (('objectType', gen.get('objectType')), ('heritageType', gen.get('heritageType'))):
+        if isinstance(tv, dict) and tv.get('value'):
+            tp = (tp + '; ' if tp else '') + ('%s: %s' % (tk, tv['value']) if tk == 'heritageType' else str(tv['value']))
     st = status_of(gen, doc)
     rec = {'id': rid, 'nm': name, 'ad': full_addr}
     reg = find_regnum(doc, pat)
+    if not reg and isinstance(gen.get('id'), str) and pat.match(gen['id'].strip()):
+        reg = gen['id'].strip()
     if reg:
         rec['regnum'] = reg
     if coords:
