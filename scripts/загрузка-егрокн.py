@@ -41,7 +41,7 @@ BASE = 'https://opendata.mkrf.ru/v2'
 DEFAULT_REGION = '46'
 DEFAULT_OUT = 'егрокн-курск-кратко.json'
 SEARCH_DIRS = ['Downloads', '.']
-UA = 'kryak-catalog/1.7 (catalog OKN Kursk oblast)'
+UA = 'kryak-catalog/2.1 (catalog OKN Kursk oblast)'
 REGION_WORDS = ('курская обл', 'г. курск', '"курск"')
 SPLIT_BYTES = 3500000   # размер, при котором файл дополнительно делится на части
 SPLIT_COUNT = 1500      # объектов в части
@@ -324,6 +324,13 @@ def compact(doc, pat):
         rec['tp'] = tp
     if st:
         rec['st'] = st
+    rgn = gen.get('region')
+    if isinstance(rgn, dict):
+        rgv = str(rgn.get('value') or '').strip()
+        if rgv:
+            rec['rg'] = rgv[:80]
+        elif rgn.get('id') is not None:
+            rec['rg'] = 'id ' + str(rgn['id'])
     md = doc.get('modified') or doc.get('lastNativeModified')
     if md:
         rec['md'] = str(md)
