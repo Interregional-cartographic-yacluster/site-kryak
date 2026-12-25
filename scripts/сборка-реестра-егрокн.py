@@ -84,6 +84,7 @@ def main():
             old[o['i']] = o
 
     reg, dropped_foreign, dropped_excl = [], 0, 0
+    n_rg = n_addr = n_bbox = 0
     for o in objs:
         if o['id'] in excluded:
             dropped_excl += 1
@@ -92,10 +93,20 @@ def main():
         aa = a.lower()
         if aa.startswith('российская федерация'):
             aa = aa.split('федерация', 1)[1].lstrip(' ,')
-        if not aa.startswith('курская обл'):
-            if a or not in_bbox(o):
-                dropped_foreign += 1
-                continue
+        # регион записи (поле region дампа) — авторитетнее адреса
+        rg = (o.get('rg') or '').strip().lower()
+        by_rg = 'курская' in rg or rg == 'id 46'
+        by_addr = aa.startswith('курская обл')
+        by_bbox = not a and not by_rg and not by_addr and in_bbox(o)
+        if not (by_rg or by_addr or by_bbox):
+            dropped_foreign += 1
+            continue
+        if by_rg:
+            n_rg += 1
+        elif by_addr:
+            n_addr += 1
+        else:
+            n_bbox += 1
         t = old.get(o['id'], {}).get('t') or derive_type(o['nm'])
         rec = {'i': o['id'], 'n': o['nm'], 'a': a, 't': t}
         if o.get('c'):
@@ -122,10 +133,12 @@ def main():
     desc = (
         'Полный реестр объектов культурного наследия Курской области из '
         'официального дампа ЕГРОКН (data-70-structure-16.json.zip, версия 70 '
-        'от 30.10.2026; выжимка scripts/загрузка-егрокн.py v12.2, собирается '
-        'scripts/сборка-реестра-егрокн.py). Отбор: адрес начинается с '
-        '«Курская обл…» (записи соседних областей отфильтрованы); записи без '
-        'адреса — только по точному прямоугольнику области. Исключены '
+        'от 30.10.2026; выжимка scripts/загрузка-егрокн.py v13, собирается '
+        'scripts/сборка-реестра-егрокн.py). Отбор: поле region записи = '
+        '«Курская область» (авторитетнее адреса — включает объекты без адреса '
+        'и координат); без региона — адрес начинается с «Курская обл…» '
+        '(соседние области и тёзки-улицы отфильтрованы); без адреса и '
+        'региона — только по точному прямоугольнику области. Исключены '
         '%d записей, покрытых карточками-ансамблями каталога, и дубли. '
         'Поля: i — nativeId дампа, n — название, a — адрес, c — координаты '
         '[долгота, широта], r — регномер ЕГРОКН, t — тип каталога '
@@ -140,8 +153,8 @@ def main():
     with open(OUT, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 
-    print('в реестр отобрано: %d (чужих адресов отброшено %d, исключено-карточек %d)'
-          % (len(reg), dropped_foreign, dropped_excl))
+    print('в реестр отобрано: %d (по региону %d, по адресу %d, по прямоугольнику %d; чужих отброшено %d, исключено-карточек %d)'
+          % (len(reg), n_rg, n_addr, n_bbox, dropped_foreign, dropped_excl))
     print('категории: федеральных %d, региональных %d, местных %d, без категории %d'
           % (n_s['f'], n_s['r'], n_s['m'], n_s[None]))
     print('типы:', n_t)
