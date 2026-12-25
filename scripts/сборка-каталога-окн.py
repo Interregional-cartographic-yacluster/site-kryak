@@ -89,6 +89,7 @@ BODY = r"""
                         <option value="all">Все типы</option>
                         <option value="temple">Храмы и монастыри</option>
                         <option value="estate">Усадьбы и парки</option>
+                        <option value="arch">Археология</option>
                         <option value="civil">Гражданская архитектура</option>
                         <option value="culture">Культура и память</option>
                     </select>
@@ -200,7 +201,7 @@ BODY = r"""
         lost: 'Утраченные объекты исключаются из реестра ЕГРОКН, поэтому в каталоге их нет. Перечень утраченных объектов ведёт Управление по государственной охране ОКН Курской области — он отмечен на карте ОКН (страница «Карта»).',
         nostatus: 'Категория «без статуса» на карте РСК обозначает объекты без установленной категории охраны; в ЕГРОКН среди объектов Курской области таких записей нет.'
     };
-    const TYPE_LABEL = {temple:'Храмы и монастыри', estate:'Усадьбы и парки', civil:'Гражданская архитектура', culture:'Культура и память'};
+    const TYPE_LABEL = {temple:'Храмы и монастыри', estate:'Усадьбы и парки', arch:'Археология', civil:'Гражданская архитектура', culture:'Культура и память'};
     const state = {q:'', status:'all', type:'all', sort:'name', limit:300};
 
     function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -230,7 +231,7 @@ BODY = r"""
                 '<div class="card-media"><div class="letter">' + esc(String(o.n).charAt(0)) + '</div>' +
                 '<span class="badge st-' + (o.s || 'u') + '">' + esc(REG_STATUS[o.s] || 'категория не указана') + '</span></div>' +
                 '<div class="card-body"><h3>' + esc(o.n) + '</h3>' +
-                '<p class="card-meta">' + esc(o.a) + '</p>' +
+                '<p class="card-meta">' + esc(o.a || 'Адрес не указан в ЕГРОКН') + '</p>' +
                 '<p class="card-meta"><span class="card-type">' + esc(o.v || 'Объект культурного наследия') + '</span></p>' +
                 '</div></article>';
         }
@@ -300,7 +301,9 @@ BODY = r"""
         document.getElementById('modal-desc').textContent = o.desc;
         document.getElementById('modal-fact').textContent = 'Знаете ли вы? ' + o.fact;
         document.getElementById('modal-fact').style.display = '';
-        document.getElementById('modal-yandex').href = o.coords
+        const ya = document.getElementById('modal-yandex');
+        ya.style.display = '';
+        ya.href = o.coords
             ? 'https://yandex.ru/maps/?pt=' + o.coords[0] + '%2C' + o.coords[1] + '&z=17'
             : 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.place + ', ' + o.address);
         backdrop.classList.add('open');
@@ -317,14 +320,21 @@ BODY = r"""
         document.getElementById('modal-title').textContent = o.n;
         document.getElementById('modal-sub').textContent = o.v || 'Объект культурного наследия';
         document.getElementById('prop-status').textContent = REG_STATUS[o.s] || 'категория не указана';
-        document.getElementById('prop-address').textContent = o.a;
+        document.getElementById('prop-address').textContent = o.a || 'Адрес не указан в ЕГРОКН';
         document.getElementById('prop-years').textContent = '—';
         document.getElementById('prop-egrkn').textContent = o.r || '—';
         document.getElementById('modal-desc').textContent = 'Публичные сведения об объекте предоставлены официальным дампом ЕГРОКН (версия 70 от 30.10.2026). Подробное описание будет добавлено при наполнении каталога.';
         document.getElementById('modal-fact').style.display = 'none';
-        document.getElementById('modal-yandex').href = o.c
-            ? 'https://yandex.ru/maps/?pt=' + o.c[0] + '%2C' + o.c[1] + '&z=17'
-            : 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.a);
+        const ya = document.getElementById('modal-yandex');
+        if (o.c) {
+            ya.href = 'https://yandex.ru/maps/?pt=' + o.c[0] + '%2C' + o.c[1] + '&z=17';
+            ya.style.display = '';
+        } else if (o.a) {
+            ya.href = 'https://yandex.ru/maps/?text=' + encodeURIComponent(o.a);
+            ya.style.display = '';
+        } else {
+            ya.style.display = 'none';
+        }
         backdrop.classList.add('open');
         document.body.style.overflow = 'hidden';
     }
