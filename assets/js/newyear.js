@@ -1,4 +1,4 @@
-/* Новогоднее оформление сайта КРЯК: гирлянда, колпак на логотипе
+/* Новогоднее оформление сайта КРЯК: гирлянда
    и падающий снег.
    Подключается на каждой странице перед </body>. */
 
@@ -39,20 +39,7 @@
     garland.setAttribute('aria-hidden', 'true');
     document.body.appendChild(garland);
 
-    /* --- Колпак Деда Мороза на логотипе --- */
-    var brand = document.querySelector('.site-nav__brand');
-    if (brand) {
-        var hat = document.createElement('span');
-        hat.className = 'ny-hat';
-        hat.setAttribute('aria-hidden', 'true');
-        hat.innerHTML =
-            '<svg viewBox="0 0 24 18" xmlns="http://www.w3.org/2000/svg">' +
-            '<path d="M5 14 C4 7 9 2.5 15 3.5 C19 4.2 21 8.5 20 14 Z" fill="#e63946"/>' +
-            '<rect x="3" y="13" width="19" height="4" rx="2" fill="#ffffff"/>' +
-            '<circle cx="15.5" cy="3.2" r="2.6" fill="#ffffff"/>' +
-            '</svg>';
-        brand.appendChild(hat);
-    }
+    /* --- Колпак Деда Мороза на логотипе: убран (решение от 25.11.2026) --- */
 
     if (reduced) return; // снег не анимируем при reduced motion
 
