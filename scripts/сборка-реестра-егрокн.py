@@ -25,7 +25,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SRC = '/tmp/arena-coding-uploads/egrkn-kursk-4.json'
 OUT = os.path.join(REPO, 'documents', 'каталог-окн', 'егрокн-реестр-курск.json')
 PAIRS = os.path.join(REPO, 'documents', 'каталог-окн', 'сопоставление-егрокн.json')
-EXTRA_EXCLUDE = {'502182', '536610'}  # дубли карточек (ансамбли)
+EXTRA_EXCLUDE = {'502182', '536610', '552325'}  # дубли карточек (ансамбли);
+# 552325 — «Комплекс зданий Никольского монастыря» (Рыльск): регномер
+# 461520236820006 совпадает с карточкой 23 и дубль-записью 536610
 BBOX = (34.3, 38.4, 51.0, 52.35)  # lon_min, lon_max, lat_min, lat_max
 
 STEMS = [
@@ -111,7 +113,7 @@ def main():
         else:
             n_bbox += 1
         t = old.get(o['id'], {}).get('t') or derive_type(o['nm'])
-        rec = {'i': o['id'], 'n': o['nm'], 'a': a, 't': t}
+        rec = {'i': o['id'], 'n': (o['nm'] or '').strip(), 'a': a, 't': t}
         if o.get('c'):
             rec['c'] = o['c']
         if o.get('regnum'):
