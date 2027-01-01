@@ -32,6 +32,7 @@ RED = (226, 84, 74)
 W, H = 1440, 810
 
 COSMO = Image.open(os.path.join(ROOT, "assets", "images", "космокряк-знак.png")).convert("RGBA")
+MAIN = Image.open(os.path.join(ROOT, "assets", "documents", "new_logo_kryak.png")).convert("RGBA")
 
 
 def _slide():
@@ -44,8 +45,8 @@ def _footer(d):
     sh._text(40, 790, "© МХ «КРЯК», 2027", 400, 22, SOFT)
 
 
-def _title(d, s, y=76):
-    sh._text(40, y, s, 700, 52, WHITE)
+def _title(d, s, y=76, size=52):
+    sh._text(40, y, s, 700, size, WHITE)
 
 
 def page18():
@@ -87,10 +88,10 @@ def page18():
 
 def page19():
     img, d = _slide()
-    _title(d, "Недопустимое использование знака")
-    sh._text(40, 148, "Запрещено любое изменение формы, цветов и пропорций знака.", 400, 28, WHITE)
+    _title(d, "Недопустимое использование основного логотипа", size=48)
+    sh._text(40, 148, "Запрещено любое изменение формы, цветов и пропорций логотипа.", 400, 28, WHITE)
 
-    base = COSMO.resize((220, round(220 * COSMO.height / COSMO.width)), Image.LANCZOS)
+    base = MAIN.resize((220, round(220 * COSMO.height / COSMO.width)), Image.LANCZOS)
     # варианты нарушений
     gray = ImageOps.grayscale(base.convert("RGB")).convert("RGBA")
     alpha = base.getchannel("A")
@@ -133,9 +134,9 @@ def page19():
         sh._text(x + (220 - cw) / 2, 462, cap, 400, 26, WHITE)
         x += 226
 
-    sh._text(40, 560, "Правильно: оригинальная цветная версия знака на нейтральном", 400, 30, WHITE)
+    sh._text(40, 560, "Правильно: оригинальная цветная версия логотипа на нейтральном", 400, 30, WHITE)
     sh._text(40, 606, "или фирменном фиолетовом фоне, без эффектов и трансформаций.", 400, 30, WHITE)
-    ok = COSMO.resize((150, round(150 * COSMO.height / COSMO.width)), Image.LANCZOS)
+    ok = MAIN.resize((150, round(150 * COSMO.height / COSMO.width)), Image.LANCZOS)
     tile = Image.new("RGBA", (170, 170), WHITE + (255,))
     tile.alpha_composite(ok, (10, 10))
     img.paste(tile, (1150, 520))
@@ -169,7 +170,7 @@ def page20():
 def page21():
     img, d = _slide()
     _title(d, "Конверты плат «КосмоКРЯК»")
-    sh._text(40, 148, "Формат хранения плат и модулей: конверт (карман 100×64 мм), 5 развёрток на листе А4.", 400, 28, WHITE)
+    sh._text(40, 148, "Формат хранения плат и модулей: конверт (карман 100×64 мм), 2 развёртки на листе А4.", 400, 28, WHITE)
 
     cspec = importlib.util.spec_from_file_location(
         "конверты", os.path.join(ROOT, "scripts", "конверты-плат.py")
@@ -184,7 +185,7 @@ def page21():
 
     lines = [
         "Развёртка конверта (лист А4):",
-        "— знак «КосмоКРЯК» на клапане;",
+        "— знак «КосмоКРЯК» на задней панели;",
         "— «МХ «КРЯК»», наименование платы;",
         "— инвентарный № и инвентарный код;",
         "— QR-код на карточку реестра.",
